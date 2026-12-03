@@ -4,7 +4,7 @@ import type { TCatalogExercise, TWorkoutExercise } from '@/storage/diaryModel'
 
 import { compactExerciseName, normalizeExerciseName } from '@/storage/workoutDiary'
 
-import styles from './WorkoutPage.module.scss'
+import styles from './ActiveWorkout.module.scss'
 
 type Props = {
   open: boolean
