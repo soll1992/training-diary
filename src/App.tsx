@@ -7,17 +7,19 @@ import { HomePage } from '@/pages/HomePage'
 import { WorkoutPage } from '@/pages/WorkoutPage'
 
 import styles from './App.module.scss'
+import { useWorkoutDiary } from './hooks/useWorkoutDiary'
 
 const appTitle = 'Дневник тренировок'
 const routes = [
-  { path: '/', label: 'Главная', Page: HomePage },
-  { path: '/workout', label: 'Тренировка', Page: WorkoutPage },
-  { path: '/history', label: 'История', Page: HistoryPage },
-  { path: '/backup', label: 'Резервная копия', Page: BackupPage },
+  { path: '/', label: 'Главная' },
+  { path: '/workout', label: 'Тренировка' },
+  { path: '/history', label: 'История' },
+  { path: '/backup', label: 'Резервная копия' },
 ]
 
 export const App = () => {
   const { pathname } = useLocation()
+  const diary = useWorkoutDiary()
   const previousPath = useRef(pathname)
   const mainRef = useRef<HTMLElement>(null)
 
@@ -48,9 +50,10 @@ export const App = () => {
       </header>
       <main className={styles.main} id="main" ref={mainRef} tabIndex={-1} aria-labelledby="page-title">
         <Routes>
-          {routes.map(({ path, Page }) => (
-            <Route key={path} path={path} element={<Page />} />
-          ))}
+          <Route path="/" element={<HomePage diary={diary} />} />
+          <Route path="/workout" element={<WorkoutPage diary={diary} />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/backup" element={<BackupPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
