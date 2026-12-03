@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 
-import type { TWorkoutDiaryController } from '@/useWorkoutDiary'
+import type { TWorkoutDiaryController } from '@/hooks/useWorkoutDiary'
 
 import styles from './WorkoutEntry.module.scss'
 

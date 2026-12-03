@@ -1,4 +1,4 @@
-import type { TWorkoutDiaryController } from '@/useWorkoutDiary'
+import type { TWorkoutDiaryController } from '@/hooks/useWorkoutDiary'
 
 import { WorkoutEntry } from '@/components/WorkoutEntry'
 

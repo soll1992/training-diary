@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 
+import type { TWorkoutDiaryController } from '@/hooks/useWorkoutDiary'
 import type { TActiveWorkout } from '@/storage/diaryModel'
-import type { TWorkoutDiaryController } from '@/useWorkoutDiary'
 
 import styles from './ActiveWorkout.module.scss'
 import { ExercisePicker } from './ExercisePicker'

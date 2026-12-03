@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import type { TWorkoutDiaryAction } from './storage/workoutDiary'
+import type { TWorkoutDiaryAction } from '@/storage/workoutDiary'
 
-import { readWorkoutDiary, writeWorkoutDiary } from './storage/workoutDiary'
+import { readWorkoutDiary, writeWorkoutDiary } from '@/storage/workoutDiary'
 
 type TWorkoutDiary = Awaited<ReturnType<typeof readWorkoutDiary>>
 type TLoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: TWorkoutDiary }

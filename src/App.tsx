@@ -7,7 +7,7 @@ import { HomePage } from '@/pages/HomePage'
 import { WorkoutPage } from '@/pages/WorkoutPage'
 
 import styles from './App.module.scss'
-import { useWorkoutDiary } from './useWorkoutDiary'
+import { useWorkoutDiary } from './hooks/useWorkoutDiary'
 
 const appTitle = 'Дневник тренировок'
 const routes = [

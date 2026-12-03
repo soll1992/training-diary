@@ -1,5 +1,5 @@
 import type { TActiveWorkoutDiary } from '@/components/ActiveWorkout'
-import type { TWorkoutDiaryController } from '@/useWorkoutDiary'
+import type { TWorkoutDiaryController } from '@/hooks/useWorkoutDiary'
 
 import { ActiveWorkout } from '@/components/ActiveWorkout'
 import { WorkoutEntry } from '@/components/WorkoutEntry'
