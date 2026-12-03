@@ -1,0 +1,1 @@
+export { ExercisePhoto } from './ExercisePhoto'

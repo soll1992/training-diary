@@ -1,0 +1,32 @@
+.photo {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.image {
+  display: block;
+  max-inline-size: min(100%, 32rem);
+  max-block-size: 24rem;
+  border-radius: 0.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  button[aria-disabled='true'] {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.error,
+.progress {
+  margin: 0;
+}
+
+.error {
+  color: #862623;
+}

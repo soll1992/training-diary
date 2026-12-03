@@ -99,6 +99,18 @@ const withDatabase = async <T>(run: (database: Awaited<ReturnType<typeof openDia
   }
 }
 
+export const readExercisePhoto = (catalogId: string) =>
+  withDatabase((database) => database.read(['photos'], ({ photos }) => photos.get(catalogId)))
+
+export const writeExercisePhoto = (catalogId: string, image: Blob | null) =>
+  withDatabase((database) =>
+    database.transaction(['catalog', 'photos'], async ({ catalog, photos }) => {
+      if (!(await catalog.get(catalogId))) throw new Error('Упражнение не найдено в каталоге')
+
+      await (image ? photos.put({ catalogId, image }) : photos.remove(catalogId))
+    }),
+  )
+
 export const readWorkoutDiary = () =>
   withDatabase((database) =>
     database.read(stores, async ({ activeWorkout, catalog }) => {
