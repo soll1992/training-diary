@@ -1,12 +1,21 @@
 import type { TActiveWorkout, TCatalogExercise, TWorkoutExercise } from './diaryModel'
+import type { TSetField, TSetPlan } from './workoutSets'
 
 import { openDiaryDatabase } from './diaryDatabase'
+import { applySetPlan, createWorkoutSet, isValidSetValue } from './workoutSets'
 
 type TExerciseSelection = { id: string } | { name: string }
+type TExerciseTarget = { workoutId: string; catalogId: string }
+
+export type TWorkoutEdit =
+  | { type: 'rename'; workoutId: string; name: string }
+  | ({ type: 'edit-note'; note: string } & TExerciseTarget)
+  | ({ type: 'edit-set'; setId: string; field: TSetField; value: number | null } & TExerciseTarget)
 
 export type TWorkoutDiaryAction =
   | { type: 'create' }
-  | { type: 'rename'; workoutId: string; name: string }
+  | TWorkoutEdit
+  | ({ type: 'apply-set-plan'; plan: TSetPlan } & TExerciseTarget)
   | { type: 'add-exercise'; workoutId: string; exercise: TExerciseSelection }
   | { type: 'remove-exercise'; workoutId: string; catalogId: string }
   | { type: 'remove-workout'; workoutId: string }
@@ -21,8 +30,36 @@ export const normalizeExerciseName = (name: string) => compactExerciseName(name)
 const emptyExercise = (catalogId: string): TWorkoutExercise => ({
   catalogId,
   note: '',
-  sets: [{ id: crypto.randomUUID(), weightKg: null, reps: null, completed: false }],
+  sets: [createWorkoutSet()],
 })
+
+export const isWorkoutEdit = (action: TWorkoutDiaryAction): action is TWorkoutEdit =>
+  action.type === 'rename' || action.type === 'edit-note' || action.type === 'edit-set'
+
+const updateExercise = (
+  workout: TActiveWorkout,
+  catalogId: string,
+  update: (exercise: TWorkoutExercise) => TWorkoutExercise,
+): TActiveWorkout => ({
+  ...workout,
+  exercises: workout.exercises.map((exercise) => (exercise.catalogId === catalogId ? update(exercise) : exercise)),
+})
+
+export const applyWorkoutEdit = (workout: TActiveWorkout, edit: TWorkoutEdit): TActiveWorkout => {
+  if (workout.id !== edit.workoutId) return workout
+  if (edit.type === 'rename') return { ...workout, name: edit.name }
+  if (edit.type === 'edit-note') {
+    return updateExercise(workout, edit.catalogId, (exercise) => ({ ...exercise, note: edit.note }))
+  }
+  if (!isValidSetValue(edit.field, edit.value)) return workout
+
+  return updateExercise(workout, edit.catalogId, (exercise) => ({
+    ...exercise,
+    sets: exercise.sets.map((set) =>
+      set.id === edit.setId && !set.completed ? { ...set, [edit.field]: edit.value } : set,
+    ),
+  }))
+}
 
 const findOrCreateExercise = (selection: TExerciseSelection, catalog: TCatalogExercise[]) => {
   if ('id' in selection) {
@@ -88,8 +125,17 @@ export const writeWorkoutDiary = (action: TWorkoutDiaryAction): Promise<TWorkout
         return { workout: undefined, catalog: exercises }
       }
 
-      if (action.type === 'rename') {
-        const updated = { ...workout, name: action.name }
+      if (isWorkoutEdit(action)) {
+        const updated = applyWorkoutEdit(workout, action)
+        await activeWorkout.save(updated)
+        return { workout: updated, catalog: exercises }
+      }
+
+      if (action.type === 'apply-set-plan') {
+        const updated = updateExercise(workout, action.catalogId, (exercise) => ({
+          ...exercise,
+          sets: applySetPlan(exercise.sets, action.plan),
+        }))
         await activeWorkout.save(updated)
         return { workout: updated, catalog: exercises }
       }

@@ -5,6 +5,7 @@ import type { TActiveWorkout } from '@/storage/diaryModel'
 
 import styles from './ActiveWorkout.module.scss'
 import { ExercisePicker } from './ExercisePicker'
+import { WorkoutExercise } from './WorkoutExercise/WorkoutExercise'
 
 export type TActiveWorkoutDiary = TWorkoutDiaryController & {
   load: { status: 'ready'; data: { workout: TActiveWorkout } }
@@ -13,14 +14,14 @@ export type TActiveWorkoutDiary = TWorkoutDiaryController & {
 type Props = { diary: TActiveWorkoutDiary }
 
 export const ActiveWorkout = ({ diary }: Props) => {
-  const { draftName, write, retryWrite, submit } = diary
+  const { write, retryWrite, submit } = diary
   const { workout, catalog } = diary.load.data
   const [pickerOpen, setPickerOpen] = useState(false)
   const pickerToggle = useRef<HTMLButtonElement>(null)
   const deleteDialog = useRef<HTMLDialogElement>(null)
   const names = new Map(catalog.map(({ id, name }) => [id, name]))
   const blocked = write.status === 'saving' || write.status === 'error'
-  const renameBlocked = blocked && write.action !== 'rename'
+  const editBlocked = blocked && !['rename', 'edit-note', 'edit-set'].includes(write.action)
 
   return (
     <div className={styles.workout}>
@@ -31,8 +32,8 @@ export const ActiveWorkout = ({ diary }: Props) => {
           name="workoutName"
           type="text"
           placeholder="Например, Ноги"
-          value={draftName ?? workout.name}
-          readOnly={renameBlocked}
+          value={workout.name}
+          readOnly={editBlocked}
           onChange={(event) => submit({ type: 'rename', workoutId: workout.id, name: event.target.value })}
         />
         <div className={styles.feedback}>
@@ -54,26 +55,21 @@ export const ActiveWorkout = ({ diary }: Props) => {
         </h2>
         {workout.exercises.length > 0 ? (
           <ol className={styles.exerciseList} aria-label="Упражнения тренировки">
-            {workout.exercises.map(({ catalogId }) => {
-              const name = names.get(catalogId) ?? 'Упражнение без названия'
-
-              return (
-                <li className={styles.exerciseItem} key={catalogId}>
-                  <h3 className={styles.exerciseName}>{name}</h3>
-                  <button
-                    type="button"
-                    aria-label={`Удалить «${name}»`}
-                    disabled={blocked}
-                    onClick={() => {
-                      pickerToggle.current?.focus()
-                      submit({ type: 'remove-exercise', workoutId: workout.id, catalogId })
-                    }}
-                  >
-                    Удалить
-                  </button>
-                </li>
-              )
-            })}
+            {workout.exercises.map((exercise) => (
+              <WorkoutExercise
+                key={exercise.catalogId}
+                exercise={exercise}
+                name={names.get(exercise.catalogId) ?? 'Упражнение без названия'}
+                workoutId={workout.id}
+                busy={blocked}
+                readOnly={editBlocked}
+                submit={submit}
+                onRemove={() => {
+                  pickerToggle.current?.focus()
+                  submit({ type: 'remove-exercise', workoutId: workout.id, catalogId: exercise.catalogId })
+                }}
+              />
+            ))}
           </ol>
         ) : (
           <p className={styles.muted}>Упражнений пока нет.</p>
