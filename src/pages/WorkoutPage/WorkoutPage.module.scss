@@ -1,0 +1,148 @@
+.workout {
+  display: grid;
+  gap: 1.5rem;
+  margin-block-start: 1.5rem;
+
+  button {
+    min-block-size: 3rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #687c74;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #172824;
+    font: inherit;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+}
+
+.field {
+  display: grid;
+  gap: 0.375rem;
+
+  label {
+    font-weight: 600;
+  }
+
+  input {
+    inline-size: 100%;
+    min-block-size: 3rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #687c74;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #172824;
+    font: inherit;
+    font-size: max(1rem, 1em);
+  }
+}
+
+.feedback {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  min-block-size: 1.5rem;
+  color: #32584c;
+
+  [role='alert'] {
+    color: #862623;
+  }
+}
+
+.exercisesHeading {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.muted {
+  color: #435b53;
+}
+
+.exerciseList,
+.catalog {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+  padding: 0;
+  list-style-type: '';
+}
+
+.exerciseItem,
+.catalogItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #aebfb9;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.exerciseName {
+  min-inline-size: 0;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.picker {
+  margin-block-start: 0.75rem;
+  padding: clamp(0.75rem, 3vw, 1rem);
+  border: 1px solid #aebfb9;
+  border-radius: 0.75rem;
+  background: #f0f5f2;
+}
+
+.workout .addButton,
+.workout .create {
+  border-color: #075647;
+  background: #075647;
+  color: #fff;
+}
+
+.workout .deleteButton {
+  justify-self: start;
+  border-color: #963b35;
+  color: #862623;
+}
+
+.dialog {
+  inline-size: min(28rem, calc(100% - 2rem));
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid #aebfb9;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #172824;
+
+  &:modal {
+    overscroll-behavior: contain;
+  }
+
+  &::backdrop {
+    overflow: hidden;
+    background: rgb(23 40 36 / 55%);
+    overscroll-behavior: contain;
+  }
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.workout .confirmButton {
+  border-color: #862623;
+  background: #862623;
+  color: #fff;
+}
