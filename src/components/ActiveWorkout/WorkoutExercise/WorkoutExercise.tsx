@@ -8,6 +8,7 @@ import type { TSetField, TSetPlan } from '@/storage/workoutSets'
 
 import { filledSetsToRemove, maxSetCount, minimumSetCount, parseSetValue } from '@/storage/workoutSets'
 
+import { ExercisePhoto } from './ExercisePhoto'
 import { setFields } from './setFields'
 import { SetValueInput } from './SetValueInput'
 import styles from './WorkoutExercise.module.scss'
@@ -86,6 +87,7 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, sub
           Удалить
         </button>
       </div>
+      <ExercisePhoto catalogId={catalogId} name={name} />
       <form className={styles.plan} aria-labelledby={`${id}-plan`} onSubmit={handlePlan}>
         <h4 id={`${id}-plan`} className={styles.heading}>
           Общие параметры
