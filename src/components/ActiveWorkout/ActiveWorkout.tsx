@@ -6,9 +6,12 @@ import type { TWorkoutDiaryController } from '@/useWorkoutDiary'
 import styles from './ActiveWorkout.module.scss'
 import { ExercisePicker } from './ExercisePicker'
 
-type Props = { diary: TWorkoutDiaryController; workout: TActiveWorkout; catalog: TCatalogExercise[] }
+type Props = Pick<TWorkoutDiaryController, 'draftName' | 'write' | 'retryWrite' | 'submit'> & {
+  workout: TActiveWorkout
+  catalog: TCatalogExercise[]
+}
 
-export const ActiveWorkout = ({ diary: { draftName, write, retryWrite, submit }, workout, catalog }: Props) => {
+export const ActiveWorkout = ({ draftName, write, retryWrite, submit, workout, catalog }: Props) => {
   const [pickerOpen, setPickerOpen] = useState(false)
   const pickerToggle = useRef<HTMLButtonElement>(null)
   const deleteDialog = useRef<HTMLDialogElement>(null)

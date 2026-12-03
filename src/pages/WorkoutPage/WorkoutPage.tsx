@@ -12,7 +12,15 @@ export const WorkoutPage = ({ diary }: Props) => {
     <>
       <h1 id="page-title">Тренировка</h1>
       {data?.workout ? (
-        <ActiveWorkout key={data.workout.id} diary={diary} workout={data.workout} catalog={data.catalog} />
+        <ActiveWorkout
+          key={data.workout.id}
+          workout={data.workout}
+          catalog={data.catalog}
+          draftName={diary.draftName}
+          write={diary.write}
+          retryWrite={diary.retryWrite}
+          submit={diary.submit}
+        />
       ) : (
         <WorkoutEntry diary={diary} />
       )}
