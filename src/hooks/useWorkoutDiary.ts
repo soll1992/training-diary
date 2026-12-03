@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import type { TWorkoutDiaryAction } from '@/storage/workoutDiary'
+import type { TWorkoutDiaryAction, TWorkoutEdit } from '@/storage/workoutDiary'
 
-import { readWorkoutDiary, writeWorkoutDiary } from '@/storage/workoutDiary'
+import { applyWorkoutEdit, isWorkoutEdit, readWorkoutDiary, writeWorkoutDiary } from '@/storage/workoutDiary'
 
 type TWorkoutDiary = Awaited<ReturnType<typeof readWorkoutDiary>>
 type TLoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: TWorkoutDiary }
 type TWriteState = { status: 'idle' | 'saved' } | { status: 'saving' | 'error'; action: TWorkoutDiaryAction['type'] }
+
+const editKey = (action: TWorkoutEdit) => {
+  const { type, workoutId } = action
+  if (type === 'rename') return JSON.stringify([type, workoutId])
+  if (type === 'edit-note') return JSON.stringify([type, workoutId, action.catalogId])
+  return JSON.stringify([type, workoutId, action.catalogId, action.setId, action.field])
+}
 
 const loadDiary = (update: (state: TLoadState) => void) =>
   readWorkoutDiary()
@@ -15,14 +22,30 @@ const loadDiary = (update: (state: TLoadState) => void) =>
     .catch(() => update({ status: 'error' }))
 
 export const useWorkoutDiary = () => {
-  const [load, setLoad] = useState<TLoadState>({ status: 'loading' })
+  const [stored, setStored] = useState<TLoadState>({ status: 'loading' })
   const [write, setWrite] = useState<TWriteState>({ status: 'idle' })
-  const [draftName, setDraftName] = useState<string>()
-  const pending = useRef<TWorkoutDiaryAction | null>(null)
+  const [queue, setQueue] = useState<TWorkoutDiaryAction[]>([])
+  const pending = useRef<TWorkoutDiaryAction[]>([])
   const writing = useRef(false)
   const { pathname } = useLocation()
   const visiblePath = useRef(pathname)
   const navigate = useNavigate()
+  const edits = queue.filter((action) => isWorkoutEdit(action))
+  const load =
+    stored.status === 'ready' && stored.data.workout && edits.length > 0
+      ? {
+          ...stored,
+          data: {
+            ...stored.data,
+            workout: edits.reduce((workout, edit) => applyWorkoutEdit(workout, edit), stored.data.workout),
+          },
+        }
+      : stored
+
+  const updateQueue = (actions: TWorkoutDiaryAction[]) => {
+    pending.current = actions
+    setQueue(actions)
+  }
 
   useEffect(() => {
     visiblePath.current = pathname
@@ -32,7 +55,7 @@ export const useWorkoutDiary = () => {
     let active = true
 
     void loadDiary((state) => {
-      if (active) setLoad(state)
+      if (active) setStored(state)
     })
 
     return () => {
@@ -41,27 +64,23 @@ export const useWorkoutDiary = () => {
   }, [])
 
   const retryLoad = () => {
-    setLoad({ status: 'loading' })
-    void loadDiary(setLoad)
+    setStored({ status: 'loading' })
+    void loadDiary(setStored)
   }
 
   const retryWrite = async () => {
-    if (writing.current || !pending.current) return
-
+    if (writing.current || pending.current.length === 0) return
     writing.current = true
-    setWrite({ status: 'saving', action: pending.current.type })
 
     try {
-      while (pending.current) {
-        const action: TWorkoutDiaryAction = pending.current
+      for (let [action] = pending.current; action; [action] = pending.current) {
+        setWrite({ status: 'saving', action: action.type })
         const data = await writeWorkoutDiary(action)
-        setLoad({ status: 'ready', data })
+        setStored({ status: 'ready', data })
 
-        // Пока идёт запись названия, пользователь может ввести следующее значение.
-        if (pending.current !== action) continue
-
-        pending.current = null
-        setDraftName(undefined)
+        // Пока идёт запись, в очереди может появиться более свежая правка того же поля.
+        if (pending.current[0] !== action) continue
+        updateQueue(pending.current.slice(1))
         if (action.type === 'create' && visiblePath.current === '/') void navigate('/workout')
         if (action.type === 'remove-workout' && visiblePath.current === '/workout') {
           void navigate('/', { replace: true })
@@ -70,21 +89,25 @@ export const useWorkoutDiary = () => {
 
       setWrite({ status: 'saved' })
     } catch {
-      if (pending.current) setWrite({ status: 'error', action: pending.current.type })
+      const [action] = pending.current
+      if (action) setWrite({ status: 'error', action: action.type })
     }
 
     writing.current = false
   }
 
   const submit = (action: TWorkoutDiaryAction) => {
-    if (pending.current && (action.type !== 'rename' || pending.current.type !== 'rename')) return
+    const [first] = pending.current
+    if (first && (!isWorkoutEdit(first) || !isWorkoutEdit(action))) return
 
-    if (action.type === 'rename') setDraftName(action.name)
-    pending.current = action
+    const last = pending.current.at(-1)
+    const replacesLast = last && isWorkoutEdit(last) && isWorkoutEdit(action) && editKey(last) === editKey(action)
+    const queued = replacesLast ? pending.current.slice(0, -1) : pending.current
+    updateQueue([...queued, action])
     void retryWrite()
   }
 
-  return { load, write, draftName, retryLoad, retryWrite, submit }
+  return { load, write, retryLoad, retryWrite, submit }
 }
 
 export type TWorkoutDiaryController = ReturnType<typeof useWorkoutDiary>
