@@ -1,0 +1,50 @@
+.shell {
+  position: relative;
+  max-inline-size: 48rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.navigation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: 40rem) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.link {
+  display: grid;
+  place-items: center;
+  min-block-size: 3rem;
+  block-size: 100%;
+  padding: 0.5rem;
+  border: 1px solid #aebfb9;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #172824;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-decoration: none;
+
+  &[aria-current='page'] {
+    border-color: #075647;
+    background: #075647;
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.main {
+  margin-block-start: 1rem;
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  border: 1px solid #aebfb9;
+  border-radius: 1rem;
+  background: #fff;
+}
