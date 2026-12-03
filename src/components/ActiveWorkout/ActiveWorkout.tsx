@@ -1,17 +1,20 @@
 import { useRef, useState } from 'react'
 
-import type { TActiveWorkout, TCatalogExercise } from '@/storage/diaryModel'
+import type { TActiveWorkout } from '@/storage/diaryModel'
 import type { TWorkoutDiaryController } from '@/useWorkoutDiary'
 
 import styles from './ActiveWorkout.module.scss'
 import { ExercisePicker } from './ExercisePicker'
 
-type Props = Pick<TWorkoutDiaryController, 'draftName' | 'write' | 'retryWrite' | 'submit'> & {
-  workout: TActiveWorkout
-  catalog: TCatalogExercise[]
+export type TActiveWorkoutDiary = TWorkoutDiaryController & {
+  load: { status: 'ready'; data: { workout: TActiveWorkout } }
 }
 
-export const ActiveWorkout = ({ draftName, write, retryWrite, submit, workout, catalog }: Props) => {
+type Props = { diary: TActiveWorkoutDiary }
+
+export const ActiveWorkout = ({ diary }: Props) => {
+  const { draftName, write, retryWrite, submit } = diary
+  const { workout, catalog } = diary.load.data
   const [pickerOpen, setPickerOpen] = useState(false)
   const pickerToggle = useRef<HTMLButtonElement>(null)
   const deleteDialog = useRef<HTMLDialogElement>(null)

@@ -1,3 +1,4 @@
+import type { TActiveWorkoutDiary } from '@/components/ActiveWorkout'
 import type { TWorkoutDiaryController } from '@/useWorkoutDiary'
 
 import { ActiveWorkout } from '@/components/ActiveWorkout'
@@ -5,25 +6,16 @@ import { WorkoutEntry } from '@/components/WorkoutEntry'
 
 type Props = { diary: TWorkoutDiaryController }
 
-export const WorkoutPage = ({ diary }: Props) => {
-  const data = diary.load.status === 'ready' ? diary.load.data : undefined
+const hasActiveWorkout = (diary: TWorkoutDiaryController): diary is TActiveWorkoutDiary =>
+  diary.load.status === 'ready' && diary.load.data.workout !== undefined
 
-  return (
-    <>
-      <h1 id="page-title">Тренировка</h1>
-      {data?.workout ? (
-        <ActiveWorkout
-          key={data.workout.id}
-          workout={data.workout}
-          catalog={data.catalog}
-          draftName={diary.draftName}
-          write={diary.write}
-          retryWrite={diary.retryWrite}
-          submit={diary.submit}
-        />
-      ) : (
-        <WorkoutEntry diary={diary} />
-      )}
-    </>
-  )
-}
+export const WorkoutPage = ({ diary }: Props) => (
+  <>
+    <h1 id="page-title">Тренировка</h1>
+    {hasActiveWorkout(diary) ? (
+      <ActiveWorkout key={diary.load.data.workout.id} diary={diary} />
+    ) : (
+      <WorkoutEntry diary={diary} />
+    )}
+  </>
+)
