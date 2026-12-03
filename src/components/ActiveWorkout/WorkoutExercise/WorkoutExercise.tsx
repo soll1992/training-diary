@@ -6,7 +6,7 @@ import type { TWorkoutExercise } from '@/storage/diaryModel'
 import type { TWorkoutDiaryAction } from '@/storage/workoutDiary'
 import type { TSetField, TSetPlan } from '@/storage/workoutSets'
 
-import { filledSetsToRemove, maxSetCount, minimumSetCount, parseSetValue } from '@/storage/workoutSets'
+import { canCompleteSet, filledSetsToRemove, maxSetCount, minimumSetCount, parseSetValue } from '@/storage/workoutSets'
 
 import { ExercisePhoto } from './ExercisePhoto'
 import { setFields } from './setFields'
@@ -128,24 +128,39 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, sub
           Применить
         </button>
       </form>
+      <p className={styles.hint}>Для отметки укажите вес и повторы.</p>
       <ol className={styles.sets} aria-label="Подходы">
         {sets.map((set, index) => (
           <li key={set.id}>
-            <fieldset className={styles.set}>
-              <legend>
-                Подход {index + 1}
-                {set.completed ? ' · выполнен' : ''}
-              </legend>
-              {fields.map((field) => (
-                <SetValueInput
-                  key={field}
-                  field={field}
-                  value={set[field]}
-                  readOnly={readOnly || set.completed}
-                  onChange={(value) => submit({ type: 'edit-set', ...target, setId: set.id, field, value })}
-                />
-              ))}
-            </fieldset>
+            <form onSubmit={(event) => event.preventDefault()}>
+              <fieldset className={styles.set}>
+                <legend>
+                  Подход {index + 1}
+                  {set.completed ? ' · выполнен' : ''}
+                </legend>
+                {fields.map((field) => (
+                  <SetValueInput
+                    key={field}
+                    field={field}
+                    value={set[field]}
+                    readOnly={readOnly || set.completed}
+                    onChange={(value) => submit({ type: 'edit-set', ...target, setId: set.id, field, value })}
+                  />
+                ))}
+                <button
+                  type="button"
+                  className={styles.setCompletion}
+                  aria-disabled={busy || (!set.completed && !canCompleteSet(set))}
+                  onClick={(event) => {
+                    if (busy) return
+                    if (!set.completed && (!canCompleteSet(set) || !event.currentTarget.form?.reportValidity())) return
+                    submit({ type: 'complete-set', ...target, setId: set.id, completed: !set.completed })
+                  }}
+                >
+                  {set.completed ? 'Снять отметку' : 'Отметить выполненным'}
+                </button>
+              </fieldset>
+            </form>
           </li>
         ))}
       </ol>

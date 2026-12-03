@@ -32,6 +32,9 @@ export const isValidSetValue = (field: TSetField, value: number | null) =>
   value === null ||
   (field === 'weightKg' ? Number.isFinite(value) && value >= 0 : Number.isSafeInteger(value) && value > 0)
 
+export const canCompleteSet = ({ weightKg, reps }: TWorkoutSet) =>
+  weightKg !== null && reps !== null && isValidSetValue('weightKg', weightKg) && isValidSetValue('reps', reps)
+
 export const parseSetValue = (field: TSetField, input: string) => {
   const text = input.trim()
   if (text === '') return null

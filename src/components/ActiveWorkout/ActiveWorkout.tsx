@@ -5,6 +5,7 @@ import type { TActiveWorkout } from '@/storage/diaryModel'
 
 import styles from './ActiveWorkout.module.scss'
 import { ExercisePicker } from './ExercisePicker'
+import { RestCountdown } from './RestCountdown'
 import { WorkoutExercise } from './WorkoutExercise/WorkoutExercise'
 
 export type TActiveWorkoutDiary = TWorkoutDiaryController & {
@@ -49,6 +50,41 @@ export const ActiveWorkout = ({ diary }: Props) => {
           ) : null}
         </div>
       </div>
+      <section className={styles.rest} aria-labelledby="rest-heading">
+        <h2 id="rest-heading" className={styles.exercisesHeading}>
+          Отдых
+        </h2>
+        {workout.rest.current ? (
+          <RestCountdown endsAt={workout.rest.current.endsAt} />
+        ) : (
+          <span>Таймер отдыха не запущен</span>
+        )}
+        <form
+          className={styles.field}
+          onSubmit={(event) => {
+            event.preventDefault()
+            const input = event.currentTarget.elements.namedItem('durationSeconds')
+            if (blocked || !(input instanceof HTMLInputElement) || !input.reportValidity()) return
+            submit({ type: 'set-rest-duration', workoutId: workout.id, durationSeconds: input.valueAsNumber })
+          }}
+        >
+          <label htmlFor="rest-duration">Длительность отдыха, сек.</label>
+          <input
+            id="rest-duration"
+            name="durationSeconds"
+            type="number"
+            inputMode="numeric"
+            required
+            min={1}
+            max={Number.MAX_SAFE_INTEGER}
+            defaultValue={workout.rest.durationSeconds}
+            readOnly={blocked}
+          />
+          <button type="submit" disabled={blocked}>
+            Сохранить длительность
+          </button>
+        </form>
+      </section>
       <section aria-labelledby="workout-exercises">
         <h2 id="workout-exercises" className={styles.exercisesHeading}>
           Упражнения
