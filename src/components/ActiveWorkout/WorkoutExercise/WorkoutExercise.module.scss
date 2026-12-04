@@ -51,6 +51,16 @@
   gap: 0.5rem;
 }
 
+.setCompletion {
+  grid-column: 1 / -1;
+  justify-self: start;
+
+  &[aria-disabled='true'] {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
 .sets {
   margin: 0;
   padding: 0;

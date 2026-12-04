@@ -2,10 +2,11 @@ import type { TActiveWorkout, TCatalogExercise, TWorkoutExercise } from './diary
 import type { TSetField, TSetPlan } from './workoutSets'
 
 import { openDiaryDatabase } from './diaryDatabase'
-import { applySetPlan, createWorkoutSet, isValidSetValue } from './workoutSets'
+import { applySetPlan, canCompleteSet, createWorkoutSet, isValidSetValue } from './workoutSets'
 
 type TExerciseSelection = { id: string } | { name: string }
 type TExerciseTarget = { workoutId: string; catalogId: string }
+type TSetCompletion = { type: 'complete-set'; setId: string; completed: boolean } & TExerciseTarget
 
 export type TWorkoutEdit =
   | { type: 'rename'; workoutId: string; name: string }
@@ -15,6 +16,8 @@ export type TWorkoutEdit =
 export type TWorkoutDiaryAction =
   | { type: 'create' }
   | TWorkoutEdit
+  | TSetCompletion
+  | { type: 'set-rest-duration'; workoutId: string; durationSeconds: number }
   | ({ type: 'apply-set-plan'; plan: TSetPlan } & TExerciseTarget)
   | { type: 'add-exercise'; workoutId: string; exercise: TExerciseSelection }
   | { type: 'remove-exercise'; workoutId: string; catalogId: string }
@@ -44,6 +47,34 @@ const updateExercise = (
   ...workout,
   exercises: workout.exercises.map((exercise) => (exercise.catalogId === catalogId ? update(exercise) : exercise)),
 })
+
+const changeSetCompletion = (workout: TActiveWorkout, { catalogId, setId, completed }: TSetCompletion) => {
+  const set = workout.exercises
+    .find((exercise) => exercise.catalogId === catalogId)
+    ?.sets.find(({ id }) => id === setId)
+  if (!set) throw new Error('Подход не найден')
+  if (set.completed === completed) return workout
+  if (completed && !canCompleteSet(set)) throw new Error('Укажите корректные вес и повторы')
+
+  const { rest } = workout
+  const current = completed
+    ? { setId, endsAt: Date.now() + rest.durationSeconds * 1000 }
+    : rest.current?.setId === setId
+      ? null
+      : rest.current
+  const updated = updateExercise(workout, catalogId, (exercise) => ({
+    ...exercise,
+    sets: exercise.sets.map((entry) => (entry.id === setId ? { ...entry, completed } : entry)),
+  }))
+  return { ...updated, rest: { ...rest, current } }
+}
+
+const changeRestDuration = (workout: TActiveWorkout, durationSeconds: number): TActiveWorkout => {
+  if (!Number.isSafeInteger(durationSeconds) || durationSeconds < 1) {
+    throw new Error('Введите целое положительное число секунд')
+  }
+  return { ...workout, rest: { ...workout.rest, durationSeconds } }
+}
 
 export const applyWorkoutEdit = (workout: TActiveWorkout, edit: TWorkoutEdit): TActiveWorkout => {
   if (workout.id !== edit.workoutId) return workout
@@ -139,6 +170,15 @@ export const writeWorkoutDiary = (action: TWorkoutDiaryAction): Promise<TWorkout
 
       if (isWorkoutEdit(action)) {
         const updated = applyWorkoutEdit(workout, action)
+        await activeWorkout.save(updated)
+        return { workout: updated, catalog: exercises }
+      }
+
+      if (action.type === 'complete-set' || action.type === 'set-rest-duration') {
+        const updated =
+          action.type === 'complete-set'
+            ? changeSetCompletion(workout, action)
+            : changeRestDuration(workout, action.durationSeconds)
         await activeWorkout.save(updated)
         return { workout: updated, catalog: exercises }
       }

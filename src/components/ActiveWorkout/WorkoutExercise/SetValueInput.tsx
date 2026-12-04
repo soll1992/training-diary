@@ -32,10 +32,12 @@ export const SetValueInput = ({ field, value, readOnly, onChange }: Props) => {
         inputMode={inputMode}
         value={draft ?? asText(value)}
         readOnly={readOnly}
+        aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `${id}-error` : undefined}
         onChange={(event) => {
           const text = event.currentTarget.value
           const next = parseSetValue(field, text)
+          event.currentTarget.setCustomValidity(next === undefined ? error : '')
           setInvalid(false)
           setDraft(next !== undefined && text === asText(next) ? undefined : text)
           if (next !== undefined && next !== value) onChange(next)
