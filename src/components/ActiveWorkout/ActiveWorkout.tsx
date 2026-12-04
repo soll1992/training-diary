@@ -28,7 +28,8 @@ export const ActiveWorkout = ({ diary }: Props) => {
   const finishDialog = useRef<HTMLDialogElement>(null)
   const names = new Map(catalog.map(({ id, name }) => [id, name]))
   const blocked = write.status === 'saving' || write.status === 'error'
-  const editBlocked = blocked && !['rename', 'edit-note', 'edit-set', 'edit-set-values'].includes(write.action)
+  const editBlocked =
+    blocked && !['rename', 'edit-note', 'append-note', 'edit-set', 'edit-set-values'].includes(write.action)
   const { issue, incompleteSetIds } = getWorkoutCompletion(workout)
   const finishIssue =
     write.status === 'rejected' && write.action.type === 'finish-workout' ? write.message : finishAttempted && issue

@@ -433,4 +433,80 @@ describe('Редактор подходов и заметок', () => {
     expect(card.getByRole('alert').textContent).toContain('Микрофон не получил фразу вовремя.')
     expect(card.getByRole('button', { name: 'Повторить голосовой ввод' })).toBeDefined()
   })
+
+  it('добавляет отредактированную диктовку только к актуальной заметке выбранного упражнения', async () => {
+    mockSpeech()
+    const workout = await seedWorkout([firstName, secondName])
+    const [first] = workout.exercises
+    assert(first)
+    openWorkout()
+    const card = await exercise()
+    change(card, 'Заметка', 'Сиденье на 3')
+    change(await exercise(secondName), 'Заметка', 'Тяжёлый подход')
+    await expectSaved()
+    const opener = card.getByRole('button', { name: 'Надиктовать заметку' })
+    fireEvent.click(opener)
+    speak('Следующий раз легче')
+    const form = within(card.getByRole('form', { name: 'Диктовка заметки' }))
+    expect(input(form, 'Распознанный текст').value).toBe('Следующий раз легче')
+    change(form, 'Распознанный текст', 'Следующий раз снизить вес.')
+    expect(input(card, 'Заметка').value).toBe('Сиденье на 3')
+
+    await writeWorkoutDiary({
+      type: 'edit-note',
+      workoutId: workout.id,
+      catalogId: first.catalogId,
+      note: 'Сиденье на 4',
+    })
+    fireEvent.click(form.getByRole('button', { name: 'Добавить к заметке' }))
+    await expectSaved()
+    expect(document.activeElement).toBe(opener)
+    await expect(readWorkoutDiary()).resolves.toMatchObject({
+      workout: { exercises: [{ note: 'Сиденье на 4\nСледующий раз снизить вес.' }, { note: 'Тяжёлый подход' }] },
+    })
+  })
+
+  it('переключает микрофон с подхода на заметку и не сохраняет отменённый текст', async () => {
+    mockSpeech()
+    await seedWorkout([firstName])
+    openWorkout()
+    const card = await exercise()
+    fireEvent.click(setRow(card, 1).getByRole('button', { name: 'Микрофон' }))
+    const setSession = currentSpeech()
+    fireEvent.click(card.getByRole('button', { name: 'Надиктовать заметку' }))
+    expect(setSession.abort).toHaveBeenCalledOnce()
+    speak('Сиденье на 3')
+    const form = within(card.getByRole('form', { name: 'Диктовка заметки' }))
+    fireEvent.click(form.getByRole('button', { name: 'Отмена' }))
+    expect(input(card, 'Заметка').value).toBe('')
+    await expect(readWorkoutDiary()).resolves.toMatchObject({ workout: { exercises: [{ note: '' }] } })
+  })
+
+  it('сохраняет обе диктовки заметки, если первая запись ожидала повтора после сбоя', async () => {
+    mockSpeech()
+    await seedWorkout([firstName])
+    openWorkout()
+    const card = await exercise()
+    const dictate = (text: string) => {
+      fireEvent.click(card.getByRole('button', { name: 'Надиктовать заметку' }))
+      speak(text)
+      const form = within(card.getByRole('form', { name: 'Диктовка заметки' }))
+      fireEvent.click(form.getByRole('button', { name: 'Добавить к заметке' }))
+    }
+
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(function abortWrite(this: IDBObjectStore) {
+      this.transaction.abort()
+      throw new DOMException('Сбой записи заметки', 'AbortError')
+    })
+    dictate('Темп медленный')
+    const error = await screen.findByRole('alert')
+    expect(error.textContent).toBe('Не удалось сохранить изменения.')
+    expect(input(card, 'Заметка').value).toBe('Темп медленный')
+
+    dictate('Последний подход легче')
+    await expectSaved()
+    await expect(readWorkoutDiary()).resolves.toMatchObject({
+      workout: { exercises: [{ note: 'Темп медленный\nПоследний подход легче' }] },
+    })
+  })
 })

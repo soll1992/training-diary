@@ -1,0 +1,38 @@
+.form,
+.field {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0.5rem;
+}
+
+.form {
+  padding: 0.5rem;
+  border: 1px solid #aebfb9;
+  border-radius: 0.5rem;
+}
+
+.field textarea {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 3rem;
+  padding: 0.5rem;
+  border: 1px solid #687c74;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #172824;
+  font: inherit;
+  font-size: max(1rem, 1em);
+  resize: vertical;
+}
+
+.error {
+  margin: 0;
+  color: #862623;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

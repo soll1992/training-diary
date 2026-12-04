@@ -6,18 +6,21 @@ import type { TSpeechOutcome } from './recognizeSetSpeech'
 
 import { recognizeSetSpeech } from './recognizeSetSpeech'
 
-type TAttempt = { setId: string; number: number }
+type TDictationTarget = { catalogId: string; setId?: string }
+type TAttempt = { target: TDictationTarget; number: number }
 type TSession = TAttempt & { opener: HTMLButtonElement; cancel?: () => void }
 export type TDictationState = TAttempt & (TSpeechOutcome | { status: 'listening' })
+
+const hasTarget = (exercises: TWorkoutExercise[], { catalogId, setId }: TDictationTarget) => {
+  const exercise = exercises.find((entry) => entry.catalogId === catalogId)
+  return exercise && (setId === undefined || exercise.sets.some(({ id, completed }) => id === setId && !completed))
+}
 
 export const useSetDictation = (exercises: TWorkoutExercise[]) => {
   const [state, setState] = useState<TDictationState>()
   const current = useRef<TSession>(undefined)
   const attempts = useRef(0)
-  const activeAttempt =
-    state && exercises.some(({ sets }) => sets.some(({ id, completed }) => id === state.setId && !completed))
-      ? state.number
-      : undefined
+  const activeAttempt = state && hasTarget(exercises, state.target) ? state.number : undefined
 
   useEffect(() => () => current.current?.cancel?.(), [])
 
@@ -30,10 +33,10 @@ export const useSetDictation = (exercises: TWorkoutExercise[]) => {
     }
   }, [activeAttempt])
 
-  const start = (setId: string, opener: HTMLButtonElement) => {
+  const start = (target: TDictationTarget, opener: HTMLButtonElement) => {
     current.current?.cancel?.()
     attempts.current += 1
-    const attempt = { setId, number: attempts.current }
+    const attempt = { target, number: attempts.current }
     const session: TSession = { ...attempt, opener }
     current.current = session
     setState({ ...attempt, status: 'listening' })
@@ -52,7 +55,7 @@ export const useSetDictation = (exercises: TWorkoutExercise[]) => {
 
   const retry = () => {
     const session = current.current
-    if (session) start(session.setId, session.opener)
+    if (session) start(session.target, session.opener)
   }
 
   return { state: activeAttempt === undefined ? undefined : state, start, close, retry }

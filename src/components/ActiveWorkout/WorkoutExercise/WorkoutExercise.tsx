@@ -11,6 +11,7 @@ import { canCompleteSet, filledSetsToRemove, maxSetCount, minimumSetCount, parse
 import type { TSetDictation } from '../useSetDictation'
 
 import { ExercisePhoto } from './ExercisePhoto'
+import { NoteDictation } from './NoteDictation'
 import { SetDictation } from './SetDictation'
 import { setFields } from './setFields'
 import { SetValueInput } from './SetValueInput'
@@ -55,6 +56,9 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
   const { catalogId, note, sets } = exercise
   const target = { workoutId, catalogId }
   const dictationFormId = `${id}-dictation`
+  const noteDictationId = `${id}-note-dictation`
+  const activeDictation = dictation.state?.target.catalogId === catalogId ? dictation.state : undefined
+  const noteDictation = activeDictation?.target.setId === undefined ? activeDictation : undefined
 
   const applyDictation = (setId: string, values: TSetValues) => {
     submit({ type: 'edit-set-values', ...target, setId, values })
@@ -166,7 +170,7 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
                   onClick={(event) => {
                     if (busy) return
                     if (!set.completed && (!canCompleteSet(set) || !event.currentTarget.form?.reportValidity())) return
-                    if (dictation.state?.setId === set.id) dictation.close()
+                    if (activeDictation?.target.setId === set.id) dictation.close()
                     submit({ type: 'complete-set', ...target, setId: set.id, completed: !set.completed })
                   }}
                 >
@@ -177,11 +181,11 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
                     type="button"
                     className={styles.setCompletion}
                     disabled={readOnly}
-                    aria-expanded={dictation.state?.setId === set.id}
-                    aria-controls={dictation.state?.setId === set.id ? dictationFormId : undefined}
+                    aria-expanded={activeDictation?.target.setId === set.id}
+                    aria-controls={activeDictation?.target.setId === set.id ? dictationFormId : undefined}
                     onClick={(event) => {
-                      if (dictation.state?.setId === set.id) dictation.close()
-                      else dictation.start(set.id, event.currentTarget)
+                      if (activeDictation?.target.setId === set.id) dictation.close()
+                      else dictation.start({ catalogId, setId: set.id }, event.currentTarget)
                     }}
                   >
                     Микрофон
@@ -189,12 +193,12 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
                 )}
               </fieldset>
             </form>
-            {!set.completed && dictation.state?.setId === set.id ? (
+            {!set.completed && activeDictation?.target.setId === set.id ? (
               <SetDictation
-                key={dictation.state.number}
+                key={activeDictation.number}
                 id={dictationFormId}
                 setNumber={index + 1}
-                state={dictation.state}
+                state={activeDictation}
                 readOnly={readOnly}
                 onApply={(values) => applyDictation(set.id, values)}
                 onCancel={dictation.close}
@@ -213,7 +217,34 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
           readOnly={readOnly}
           onChange={(event) => submit({ type: 'edit-note', ...target, note: event.currentTarget.value })}
         />
+        <button
+          type="button"
+          className={styles.noteDictation}
+          disabled={readOnly}
+          aria-expanded={noteDictation !== undefined}
+          aria-controls={noteDictation ? noteDictationId : undefined}
+          onClick={(event) => {
+            if (noteDictation) dictation.close()
+            else dictation.start({ catalogId }, event.currentTarget)
+          }}
+        >
+          Надиктовать заметку
+        </button>
       </div>
+      {noteDictation ? (
+        <NoteDictation
+          key={noteDictation.number}
+          id={noteDictationId}
+          state={noteDictation}
+          readOnly={readOnly}
+          onApply={(text) => {
+            submit({ type: 'append-note', ...target, text })
+            dictation.close()
+          }}
+          onCancel={dictation.close}
+          onRetry={dictation.retry}
+        />
+      ) : null}
       <dialog
         className={styles.dialog}
         ref={dialog}
