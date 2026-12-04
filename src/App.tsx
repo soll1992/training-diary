@@ -24,7 +24,7 @@ export const App = () => {
   const mainRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    const route = routes.find(({ path }) => matchPath(path, pathname))
+    const route = routes.find(({ path }) => matchPath(path === '/history' ? '/history/*' : path, pathname))
     document.title = route && route.path !== '/' ? `${route.label} · ${appTitle}` : appTitle
 
     if (previousPath.current !== pathname) {
@@ -40,7 +40,7 @@ export const App = () => {
           <ul className={styles.navigation}>
             {routes.map(({ path, label }) => (
               <li key={path}>
-                <NavLink className={styles.link} to={path} end>
+                <NavLink className={styles.link} to={path} end={path !== '/history'}>
                   {label}
                 </NavLink>
               </li>
@@ -52,7 +52,7 @@ export const App = () => {
         <Routes>
           <Route path="/" element={<HomePage diary={diary} />} />
           <Route path="/workout" element={<WorkoutPage diary={diary} />} />
-          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/history/:workoutId?" element={<HistoryPage key={diary.lastCompletedWorkoutId} />} />
           <Route path="/backup" element={<BackupPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
