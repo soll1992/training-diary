@@ -6,6 +6,8 @@ import type { TSetField, TSetValues } from '@/storage/workoutSets'
 
 import { parseSetValue } from '@/storage/workoutSets'
 
+import type { TDictationState } from '../../useSetDictation'
+
 import { setFields } from '../setFields'
 import { parseSetPhrase } from './parseSetPhrase'
 import styles from './SetDictation.module.scss'
@@ -13,22 +15,25 @@ import styles from './SetDictation.module.scss'
 type Props = {
   id: string
   setNumber: number
+  state: TDictationState
   readOnly: boolean
   onApply: (values: TSetValues) => void
   onCancel: () => void
+  onRetry: () => void
 }
 
-type TInvalidField = TSetField | 'phrase'
+const phraseError = 'Не удалось разобрать фразу. Скажите вес и повторы через «на» или введите их вручную.'
+const focusControl = (control: HTMLElement | null) => control?.focus()
 
-const phraseError = 'Не удалось разобрать фразу. Укажите вес и повторы через «на» или введите их в строке подхода.'
-const focusInput = (input: HTMLInputElement | null) => input?.focus()
+export const SetDictation = ({ id, setNumber, state, readOnly, onApply, onCancel, onRetry }: Props) => {
+  const [edits, setEdits] = useState<Partial<Record<TSetField, string>>>({})
+  const [invalid, setInvalid] = useState<TSetField>()
+  const preview = state.status === 'recognized' ? parseSetPhrase(state.transcript) : undefined
+  const error =
+    state.status === 'error' ? state.message : !preview && state.status === 'recognized' ? phraseError : null
+  const canRetry = error !== null && (state.status !== 'error' || state.canRetry)
 
-export const SetDictation = ({ id, setNumber, readOnly, onApply, onCancel }: Props) => {
-  const [phrase, setPhrase] = useState('')
-  const [preview, setPreview] = useState<Record<TSetField, string>>()
-  const [invalid, setInvalid] = useState<TInvalidField>()
-
-  const showError = (form: HTMLFormElement, field: TInvalidField) => {
+  const showError = (form: HTMLFormElement, field: TSetField) => {
     setInvalid(field)
     const input = form.elements.namedItem(field)
     if (input instanceof HTMLInputElement) input.focus()
@@ -36,21 +41,10 @@ export const SetDictation = ({ id, setNumber, readOnly, onApply, onCancel }: Pro
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (readOnly) return
+    if (readOnly || !preview) return
 
-    if (!preview) {
-      const parsed = parseSetPhrase(phrase)
-      if (parsed) {
-        setPreview(parsed)
-        setInvalid(undefined)
-      } else {
-        showError(event.currentTarget, 'phrase')
-      }
-      return
-    }
-
-    const weightKg = parseSetValue('weightKg', preview.weightKg)
-    const reps = parseSetValue('reps', preview.reps)
+    const weightKg = parseSetValue('weightKg', edits.weightKg ?? preview.weightKg)
+    const reps = parseSetValue('reps', edits.reps ?? preview.reps)
     if (typeof weightKg === 'number' && typeof reps === 'number') {
       onApply({ weightKg, reps })
       return
@@ -61,48 +55,31 @@ export const SetDictation = ({ id, setNumber, readOnly, onApply, onCancel }: Pro
   const errorId = `${id}-error`
   return (
     <form className={styles.form} id={id} aria-label={`Диктовка подхода ${setNumber}`} onSubmit={handleSubmit}>
-      {preview ? (
-        <p className={styles.hint} id={`${id}-hint`}>
-          Проверьте вес и повторы перед подтверждением.
+      {state.status === 'listening' ? (
+        <output className={styles.hint}>Слушаю. Скажите, например, «сорок на десять».</output>
+      ) : null}
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
         </p>
-      ) : (
-        <div className={styles.field}>
-          <label htmlFor={`${id}-phrase`}>Фраза для диктовки</label>
-          <p className={styles.hint} id={`${id}-hint`}>
-            Например, «сорок на десять».
-          </p>
-          <input
-            ref={focusInput}
-            id={`${id}-phrase`}
-            name="phrase"
-            type="text"
-            value={phrase}
-            readOnly={readOnly}
-            aria-invalid={invalid === 'phrase'}
-            aria-describedby={invalid === 'phrase' ? `${id}-hint ${errorId}` : `${id}-hint`}
-            onChange={(event) => {
-              setPhrase(event.currentTarget.value)
-              setInvalid(undefined)
-            }}
-          />
-        </div>
-      )}
+      ) : null}
+      {preview ? <p className={styles.hint}>Проверьте вес и повторы перед подтверждением.</p> : null}
       {preview
         ? (['weightKg', 'reps'] as const).map((field) => (
             <div className={styles.field} key={field}>
               <label htmlFor={`${id}-${field}`}>{setFields[field].label}</label>
               <input
-                ref={field === 'weightKg' ? focusInput : undefined}
+                ref={field === 'weightKg' ? focusControl : undefined}
                 id={`${id}-${field}`}
                 name={field}
                 type="text"
                 inputMode={setFields[field].inputMode}
-                value={preview[field]}
+                value={edits[field] ?? preview[field]}
                 readOnly={readOnly}
                 aria-invalid={invalid === field}
                 aria-describedby={invalid === field ? errorId : undefined}
                 onChange={(event) => {
-                  setPreview({ ...preview, [field]: event.currentTarget.value })
+                  setEdits({ ...edits, [field]: event.currentTarget.value })
                   if (invalid === field) setInvalid(undefined)
                 }}
               />
@@ -111,14 +88,21 @@ export const SetDictation = ({ id, setNumber, readOnly, onApply, onCancel }: Pro
         : null}
       {invalid ? (
         <p className={styles.error} id={errorId} role="alert">
-          {invalid === 'phrase' ? phraseError : setFields[invalid].error}
+          {setFields[invalid].error}
         </p>
       ) : null}
       <div className={styles.actions}>
-        <button type="submit" disabled={readOnly}>
-          {preview ? 'Подтвердить' : 'Разобрать фразу'}
-        </button>
-        <button type="button" onClick={onCancel}>
+        {preview ? (
+          <button type="submit" disabled={readOnly}>
+            Подтвердить
+          </button>
+        ) : null}
+        {canRetry ? (
+          <button type="button" ref={focusControl} disabled={readOnly} onClick={onRetry}>
+            Повторить голосовой ввод
+          </button>
+        ) : null}
+        <button type="button" ref={!preview && !canRetry ? focusControl : undefined} onClick={onCancel}>
           Отмена
         </button>
       </div>

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 
 import type { queries } from '@testing-library/react'
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { deleteDB } from 'idb'
 import assert from 'node:assert/strict'
 import { HashRouter } from 'react-router'
@@ -48,6 +48,42 @@ const change = (scope: TScope, name: string, value: string) =>
 const apply = (scope: TScope) => fireEvent.click(scope.getByRole('button', { name: 'Применить' }))
 const expectSaved = () => waitFor(() => expect(screen.getByRole('status').textContent).toBe('Сохранено'))
 
+class MockSpeechRecognition extends EventTarget {
+  static readonly sessions: MockSpeechRecognition[] = []
+  lang = ''
+  continuous = true
+  interimResults = true
+  start = vi.fn<() => void>()
+  abort = vi.fn<() => void>()
+
+  constructor() {
+    super()
+    MockSpeechRecognition.sessions.push(this)
+  }
+}
+
+const mockSpeech = () => {
+  MockSpeechRecognition.sessions.splice(0)
+  vi.stubGlobal('SpeechRecognition', undefined)
+  vi.stubGlobal('webkitSpeechRecognition', MockSpeechRecognition)
+}
+
+const currentSpeech = () => {
+  const session = MockSpeechRecognition.sessions.at(-1)
+  assert(session)
+  return session
+}
+
+const speak = (transcript: string, session = currentSpeech()) => {
+  const event = Object.assign(new Event('result'), {
+    resultIndex: 0,
+    results: [{ isFinal: true, 0: { transcript } }],
+  })
+  act(() => {
+    session.dispatchEvent(event)
+  })
+}
+
 const enableDialog = (card: TScope) => {
   const dialog = card.getByRole('dialog', { hidden: true })
   assert(dialog instanceof HTMLDialogElement)
@@ -69,6 +105,8 @@ describe('Редактор подходов и заметок', () => {
   afterEach(async () => {
     cleanup()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
     globalThis.history.replaceState(null, '', '/')
     await deleteDB('training-diary')
   })
@@ -217,6 +255,7 @@ describe('Редактор подходов и заметок', () => {
   })
 
   it('проверяет предварительную правку и сохраняет пару только в выбранном подходе после подтверждения', async () => {
+    mockSpeech()
     await seedWorkout([firstName])
     openWorkout()
     const card = await exercise()
@@ -225,11 +264,10 @@ describe('Редактор подходов и заметок', () => {
     apply(plan)
     await expectSaved()
     const row = setRow(card, 2)
-    const opener = row.getByRole('button', { name: 'Ввести диктовкой' })
+    const opener = row.getByRole('button', { name: 'Микрофон' })
     fireEvent.click(opener)
     const dictation = within(card.getByRole('form', { name: 'Диктовка подхода 2' }))
-    change(dictation, 'Фраза для диктовки', 'сорок на десять')
-    fireEvent.click(dictation.getByRole('button', { name: 'Разобрать фразу' }))
+    speak('сорок на десять')
     expect([input(dictation, 'Вес, кг').value, input(dictation, 'Повторы').value]).toStrictEqual(['40', '10'])
     change(dictation, 'Вес, кг', '42,5')
     change(dictation, 'Повторы', '0')
@@ -267,6 +305,7 @@ describe('Редактор подходов и заметок', () => {
   })
 
   it('оставляет значения после неоднозначной фразы и отмены предпросмотра, позволяя править вручную', async () => {
+    mockSpeech()
     await seedWorkout([firstName])
     openWorkout()
     const card = await exercise()
@@ -274,17 +313,16 @@ describe('Редактор подходов и заметок', () => {
     change(row, 'Вес, кг', '30')
     change(row, 'Повторы', '8')
     await expectSaved()
-    const opener = row.getByRole('button', { name: 'Ввести диктовкой' })
+    const opener = row.getByRole('button', { name: 'Микрофон' })
     fireEvent.click(opener)
     const dictation = within(card.getByRole('form', { name: 'Диктовка подхода 1' }))
-    change(dictation, 'Фраза для диктовки', '40 на 10 или 12')
-    fireEvent.click(dictation.getByRole('button', { name: 'Разобрать фразу' }))
+    speak('40 на 10 или 12')
     expect(dictation.getByRole('alert').textContent).toContain('Не удалось разобрать фразу.')
     expect([input(row, 'Вес, кг').value, input(row, 'Повторы').value]).toStrictEqual(['30', '8'])
 
-    change(dictation, 'Фраза для диктовки', '42,5 на 10')
-    fireEvent.click(dictation.getByRole('button', { name: 'Разобрать фразу' }))
-    fireEvent.click(dictation.getByRole('button', { name: 'Отмена' }))
+    fireEvent.click(dictation.getByRole('button', { name: 'Повторить голосовой ввод' }))
+    speak('42,5 на 10')
+    fireEvent.click(card.getByRole('button', { name: 'Отмена' }))
     expect(document.activeElement).toBe(opener)
     await expect(readWorkoutDiary()).resolves.toMatchObject({
       workout: { exercises: [{ sets: [{ weightKg: 30, reps: 8 }] }] },
@@ -296,14 +334,14 @@ describe('Редактор подходов и заметок', () => {
   })
 
   it('показывает оба подтверждённых значения при сбое и сохраняет их вместе при повторе', async () => {
+    mockSpeech()
     await seedWorkout([firstName])
     openWorkout()
     const card = await exercise()
     const row = setRow(card, 1)
-    fireEvent.click(row.getByRole('button', { name: 'Ввести диктовкой' }))
+    fireEvent.click(row.getByRole('button', { name: 'Микрофон' }))
     const dictation = within(card.getByRole('form', { name: 'Диктовка подхода 1' }))
-    change(dictation, 'Фраза для диктовки', '40 на 10')
-    fireEvent.click(dictation.getByRole('button', { name: 'Разобрать фразу' }))
+    speak('40 на 10')
     vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(function abortWrite(this: IDBObjectStore) {
       this.transaction.abort()
       throw new DOMException('Сбой записи подхода', 'AbortError')
@@ -322,5 +360,75 @@ describe('Редактор подходов и заметок', () => {
     await expect(readWorkoutDiary()).resolves.toMatchObject({
       workout: { exercises: [{ sets: [{ weightKg: 40, reps: 10 }] }] },
     })
+  })
+
+  it('останавливает микрофон при смене подхода и отмене и игнорирует запоздалый результат', async () => {
+    mockSpeech()
+    await seedWorkout([firstName, secondName])
+    openWorkout()
+    const first = await exercise()
+    const second = await exercise(secondName)
+    fireEvent.click(setRow(first, 1).getByRole('button', { name: 'Микрофон' }))
+    const previous = currentSpeech()
+    expect([previous.lang, previous.continuous, previous.interimResults]).toStrictEqual(['ru-RU', false, false])
+    expect(previous.start).toHaveBeenCalledOnce()
+
+    fireEvent.click(setRow(second, 1).getByRole('button', { name: 'Микрофон' }))
+    expect(previous.abort).toHaveBeenCalledOnce()
+    speak('40 на 10', previous)
+    const dictation = within(second.getByRole('form', { name: 'Диктовка подхода 1' }))
+    expect(dictation.getByRole('status').textContent).toContain('Слушаю.')
+    fireEvent.click(dictation.getByRole('button', { name: 'Отмена' }))
+    expect(currentSpeech().abort).toHaveBeenCalledOnce()
+  })
+
+  it('сообщает об отказе в доступе к микрофону и позволяет повторить попытку', async () => {
+    mockSpeech()
+    await seedWorkout([firstName])
+    openWorkout()
+    const card = await exercise()
+    fireEvent.click(setRow(card, 1).getByRole('button', { name: 'Микрофон' }))
+    act(() => {
+      currentSpeech().dispatchEvent(Object.assign(new Event('error'), { error: 'not-allowed' }))
+    })
+    const dictation = within(card.getByRole('form', { name: 'Диктовка подхода 1' }))
+    expect(dictation.getByRole('alert').textContent).toContain('Нет доступа к микрофону.')
+    fireEvent.click(dictation.getByRole('button', { name: 'Повторить голосовой ввод' }))
+    expect(MockSpeechRecognition.sessions).toHaveLength(2)
+    expect(currentSpeech().start).toHaveBeenCalledOnce()
+    cleanup()
+    expect(currentSpeech().abort).toHaveBeenCalledOnce()
+  })
+
+  it('оставляет ручной ввод доступным без поддержки распознавания в браузере', async () => {
+    vi.stubGlobal('SpeechRecognition', undefined)
+    vi.stubGlobal('webkitSpeechRecognition', undefined)
+    await seedWorkout([firstName])
+    openWorkout()
+    const card = await exercise()
+    const row = setRow(card, 1)
+    fireEvent.click(row.getByRole('button', { name: 'Микрофон' }))
+    expect(card.getByRole('alert').textContent).toContain('Браузер не поддерживает голосовой ввод.')
+    change(row, 'Вес, кг', '40')
+    change(row, 'Повторы', '10')
+    await expectSaved()
+    await expect(readWorkoutDiary()).resolves.toMatchObject({
+      workout: { exercises: [{ sets: [{ weightKg: 40, reps: 10 }] }] },
+    })
+  })
+
+  it('останавливает зависшее распознавание и предлагает повторить попытку', async () => {
+    mockSpeech()
+    await seedWorkout([firstName])
+    openWorkout()
+    const card = await exercise()
+    vi.useFakeTimers()
+    fireEvent.click(setRow(card, 1).getByRole('button', { name: 'Микрофон' }))
+    act(() => {
+      vi.advanceTimersByTime(20_000)
+    })
+    expect(currentSpeech().abort).toHaveBeenCalledOnce()
+    expect(card.getByRole('alert').textContent).toContain('Микрофон не получил фразу вовремя.')
+    expect(card.getByRole('button', { name: 'Повторить голосовой ввод' })).toBeDefined()
   })
 })

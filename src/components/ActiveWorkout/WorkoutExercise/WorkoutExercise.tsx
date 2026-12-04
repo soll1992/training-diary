@@ -8,6 +8,8 @@ import type { TSetField, TSetPlan, TSetValues } from '@/storage/workoutSets'
 
 import { canCompleteSet, filledSetsToRemove, maxSetCount, minimumSetCount, parseSetValue } from '@/storage/workoutSets'
 
+import type { TSetDictation } from '../useSetDictation'
+
 import { ExercisePhoto } from './ExercisePhoto'
 import { SetDictation } from './SetDictation'
 import { setFields } from './setFields'
@@ -20,6 +22,7 @@ type Props = {
   workoutId: string
   busy: boolean
   readOnly: boolean
+  dictation: TSetDictation
   submit: (action: TWorkoutDiaryAction) => void
   onRemove: () => void
 }
@@ -42,27 +45,21 @@ const parsePlan = (draft: TBulkDraft, currentCount: number, minimum: number) => 
   return { plan: { count, weightKg, reps } }
 }
 
-export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, submit, onRemove }: Props) => {
+export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dictation, submit, onRemove }: Props) => {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState<TBulkDraft>({ weightKg: '', reps: '' })
   const [error, setError] = useState<TBulkError>()
   const [confirmation, setConfirmation] = useState<TSetPlan>()
-  const [dictation, setDictation] = useState<{ setId: string; opener: HTMLButtonElement }>()
   const [dictationRevisions, setDictationRevisions] = useState<Record<string, number>>({})
   const { catalogId, note, sets } = exercise
   const target = { workoutId, catalogId }
   const dictationFormId = `${id}-dictation`
 
-  const closeDictation = () => {
-    dictation?.opener.focus()
-    setDictation(undefined)
-  }
-
   const applyDictation = (setId: string, values: TSetValues) => {
     submit({ type: 'edit-set-values', ...target, setId, values })
     setDictationRevisions((current) => ({ ...current, [setId]: (current[setId] ?? 0) + 1 }))
-    closeDictation()
+    dictation.close()
   }
 
   const apply = (plan: TSetPlan) => {
@@ -169,7 +166,7 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, sub
                   onClick={(event) => {
                     if (busy) return
                     if (!set.completed && (!canCompleteSet(set) || !event.currentTarget.form?.reportValidity())) return
-                    if (dictation?.setId === set.id) setDictation(undefined)
+                    if (dictation.state?.setId === set.id) dictation.close()
                     submit({ type: 'complete-set', ...target, setId: set.id, completed: !set.completed })
                   }}
                 >
@@ -180,26 +177,28 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, sub
                     type="button"
                     className={styles.setCompletion}
                     disabled={readOnly}
-                    aria-expanded={dictation?.setId === set.id}
-                    aria-controls={dictation?.setId === set.id ? dictationFormId : undefined}
+                    aria-expanded={dictation.state?.setId === set.id}
+                    aria-controls={dictation.state?.setId === set.id ? dictationFormId : undefined}
                     onClick={(event) => {
-                      setDictation(
-                        dictation?.setId === set.id ? undefined : { setId: set.id, opener: event.currentTarget },
-                      )
+                      if (dictation.state?.setId === set.id) dictation.close()
+                      else dictation.start(set.id, event.currentTarget)
                     }}
                   >
-                    Ввести диктовкой
+                    Микрофон
                   </button>
                 )}
               </fieldset>
             </form>
-            {!set.completed && dictation?.setId === set.id ? (
+            {!set.completed && dictation.state?.setId === set.id ? (
               <SetDictation
+                key={dictation.state.number}
                 id={dictationFormId}
                 setNumber={index + 1}
+                state={dictation.state}
                 readOnly={readOnly}
                 onApply={(values) => applyDictation(set.id, values)}
-                onCancel={closeDictation}
+                onCancel={dictation.close}
+                onRetry={dictation.retry}
               />
             ) : null}
           </li>

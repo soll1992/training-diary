@@ -8,6 +8,7 @@ import { getWorkoutCompletion } from '@/storage/workoutDiary'
 import styles from './ActiveWorkout.module.scss'
 import { ExercisePicker } from './ExercisePicker'
 import { RestCountdown } from './RestCountdown'
+import { useSetDictation } from './useSetDictation'
 import { WorkoutExercise } from './WorkoutExercise/WorkoutExercise'
 
 export type TActiveWorkoutDiary = TWorkoutDiaryController & {
@@ -19,6 +20,7 @@ type Props = { diary: TActiveWorkoutDiary }
 export const ActiveWorkout = ({ diary }: Props) => {
   const { write, retryWrite, submit } = diary
   const { workout, catalog } = diary.load.data
+  const dictation = useSetDictation(workout.exercises)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [finishAttempted, setFinishAttempted] = useState(false)
   const pickerToggle = useRef<HTMLButtonElement>(null)
@@ -112,6 +114,7 @@ export const ActiveWorkout = ({ diary }: Props) => {
                 workoutId={workout.id}
                 busy={blocked}
                 readOnly={editBlocked}
+                dictation={dictation}
                 submit={submit}
                 onRemove={() => {
                   pickerToggle.current?.focus()
