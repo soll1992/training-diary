@@ -317,11 +317,13 @@ describe('Редактор подходов и заметок', () => {
     fireEvent.click(opener)
     const dictation = within(card.getByRole('form', { name: 'Диктовка подхода 1' }))
     speak('40 на 10 или 12')
-    expect(dictation.getByRole('alert').textContent).toContain('Не удалось разобрать фразу.')
+    expect(dictation.getByRole('alert').textContent).toContain(
+      'Распознано «40 на 10 или 12». Не удалось разобрать фразу.',
+    )
     expect([input(row, 'Вес, кг').value, input(row, 'Повторы').value]).toStrictEqual(['30', '8'])
 
     fireEvent.click(dictation.getByRole('button', { name: 'Повторить голосовой ввод' }))
-    speak('42,5 на 10')
+    speak('42, 5 кг на 10 повторений.')
     fireEvent.click(card.getByRole('button', { name: 'Отмена' }))
     expect(document.activeElement).toBe(opener)
     await expect(readWorkoutDiary()).resolves.toMatchObject({

@@ -26,6 +26,10 @@ const small = [
 ]
 const tens = ['двадцать', 'тридцать', 'сорок', 'пятьдесят', 'шестьдесят', 'семьдесят', 'восемьдесят', 'девяносто']
 const hundreds = ['сто', 'двести', 'триста', 'четыреста', 'пятьсот', 'шестьсот', 'семьсот', 'восемьсот', 'девятьсот']
+const pairSeparator = /(?<!\p{L})(?:на|[xх])(?!\p{L})|[×*]/u
+const weightUnit = /(?<!\p{L})(?:кг|кило|килограмм(?:а|ов)?)$/u
+const repetitionsUnit = /(?<!\p{L})(?:раза?|повтор(?:а|ов|ы|ение|ения|ений)?)$/u
+const halfSuffix = ' с половиной'
 
 const parseWords = (text: string) => {
   const words = text.split(' ')
@@ -44,13 +48,25 @@ const parseWords = (text: string) => {
 }
 
 const parsePhraseValue = (field: TSetField, text: string) => {
-  const words = parseWords(text)
-  const normalized = words === undefined ? text.replace('.', ',') : String(words)
-  return typeof parseSetValue(field, normalized) === 'number' ? normalized : undefined
+  const withoutUnit = text
+    .trim()
+    .replace(field === 'weightKg' ? weightUnit : repetitionsUnit, '')
+    .trimEnd()
+  const half = field === 'weightKg' && withoutUnit.endsWith(halfSuffix)
+  const whole = half ? withoutUnit.slice(0, -halfSuffix.length) : withoutUnit
+  const words = parseWords(whole)
+  const numeric = words === undefined ? whole.replaceAll(/\s*([.,])\s*/gu, '$1').replace('.', ',') : String(words)
+  const value = half ? `${numeric},5` : numeric
+  return typeof parseSetValue(field, value) === 'number' ? value : undefined
 }
 
 export const parseSetPhrase = (phrase: string) => {
-  const parts = phrase.trim().toLowerCase().replace(/\.$/u, '').trimEnd().replaceAll(/\s+/gu, ' ').split(' на ')
+  const parts = phrase
+    .trim()
+    .toLowerCase()
+    .replace(/[.!?…]+$/u, '')
+    .replaceAll(/\s+/gu, ' ')
+    .split(pairSeparator)
   const [weight, repetitions] = parts
   if (parts.length !== 2 || !weight || !repetitions) return
 

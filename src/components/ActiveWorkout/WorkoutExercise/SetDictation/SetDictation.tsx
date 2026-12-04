@@ -24,13 +24,17 @@ type Props = {
 
 const phraseError = 'Не удалось разобрать фразу. Скажите вес и повторы через «на» или введите их вручную.'
 const focusControl = (control: HTMLElement | null) => control?.focus()
+const getDictationError = (state: TDictationState, hasPreview: boolean) => {
+  if (state.status === 'error') return state.message
+  if (state.status === 'recognized' && !hasPreview) return `Распознано «${state.transcript}». ${phraseError}`
+  return null
+}
 
 export const SetDictation = ({ id, setNumber, state, readOnly, onApply, onCancel, onRetry }: Props) => {
   const [edits, setEdits] = useState<Partial<Record<TSetField, string>>>({})
   const [invalid, setInvalid] = useState<TSetField>()
   const preview = state.status === 'recognized' ? parseSetPhrase(state.transcript) : undefined
-  const error =
-    state.status === 'error' ? state.message : !preview && state.status === 'recognized' ? phraseError : null
+  const error = getDictationError(state, preview !== undefined)
   const canRetry = error !== null && (state.status !== 'error' || state.canRetry)
 
   const showError = (form: HTMLFormElement, field: TSetField) => {
