@@ -16,6 +16,7 @@ const editKey = (action: TWorkoutEdit) => {
   const { type, workoutId } = action
   if (type === 'rename') return JSON.stringify([type, workoutId])
   if (type === 'edit-note') return JSON.stringify([type, workoutId, action.catalogId])
+  if (type === 'edit-set-values') return JSON.stringify([type, workoutId, action.catalogId, action.setId])
   return JSON.stringify([type, workoutId, action.catalogId, action.setId, action.field])
 }
 

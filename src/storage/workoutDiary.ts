@@ -1,5 +1,5 @@
 import type { TActiveWorkout, TCatalogExercise, TCompletedWorkout, TWorkoutExercise, TWorkoutSet } from './diaryModel'
-import type { TSetField, TSetPlan } from './workoutSets'
+import type { TSetField, TSetPlan, TSetValues } from './workoutSets'
 
 import { openDiaryDatabase } from './diaryDatabase'
 import { createActiveWorkout } from './diaryModel'
@@ -14,6 +14,7 @@ export type TWorkoutEdit =
   | { type: 'rename'; workoutId: string; name: string }
   | ({ type: 'edit-note'; note: string } & TExerciseTarget)
   | ({ type: 'edit-set'; setId: string; field: TSetField; value: number | null } & TExerciseTarget)
+  | ({ type: 'edit-set-values'; setId: string; values: TSetValues } & TExerciseTarget)
 
 export type TWorkoutDiaryAction =
   | { type: 'create' }
@@ -75,7 +76,10 @@ const snapshotWorkout = (workout: TActiveWorkout, catalog: TCatalogExercise[]): 
 }
 
 export const isWorkoutEdit = (action: TWorkoutDiaryAction): action is TWorkoutEdit =>
-  action.type === 'rename' || action.type === 'edit-note' || action.type === 'edit-set'
+  action.type === 'rename' ||
+  action.type === 'edit-note' ||
+  action.type === 'edit-set' ||
+  action.type === 'edit-set-values'
 
 const updateExercise = (
   workout: TActiveWorkout,
@@ -120,13 +124,16 @@ export const applyWorkoutEdit = (workout: TActiveWorkout, edit: TWorkoutEdit): T
   if (edit.type === 'edit-note') {
     return updateExercise(workout, edit.catalogId, (exercise) => ({ ...exercise, note: edit.note }))
   }
-  if (!isValidSetValue(edit.field, edit.value)) return workout
+  const valid =
+    edit.type === 'edit-set'
+      ? isValidSetValue(edit.field, edit.value)
+      : isValidSetValue('weightKg', edit.values.weightKg) && isValidSetValue('reps', edit.values.reps)
+  if (!valid) return workout
+  const values = edit.type === 'edit-set' ? { [edit.field]: edit.value } : edit.values
 
   return updateExercise(workout, edit.catalogId, (exercise) => ({
     ...exercise,
-    sets: exercise.sets.map((set) =>
-      set.id === edit.setId && !set.completed ? { ...set, [edit.field]: edit.value } : set,
-    ),
+    sets: exercise.sets.map((set) => (set.id === edit.setId && !set.completed ? { ...set, ...values } : set)),
   }))
 }
 

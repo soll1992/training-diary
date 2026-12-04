@@ -215,4 +215,112 @@ describe('Редактор подходов и заметок', () => {
       workout: { exercises: [{ note: 'Сиденье на 3', sets: [{ reps: 10 }] }] },
     })
   })
+
+  it('проверяет предварительную правку и сохраняет пару только в выбранном подходе после подтверждения', async () => {
+    await seedWorkout([firstName])
+    openWorkout()
+    const card = await exercise()
+    const plan = planForm(card)
+    change(plan, 'Количество', '2')
+    apply(plan)
+    await expectSaved()
+    const row = setRow(card, 2)
+    const opener = row.getByRole('button', { name: 'Ввести диктовкой' })
+    fireEvent.click(opener)
+    const dictation = within(card.getByRole('form', { name: 'Диктовка подхода 2' }))
+    change(dictation, 'Фраза для диктовки', 'сорок на десять')
+    fireEvent.click(dictation.getByRole('button', { name: 'Разобрать фразу' }))
+    expect([input(dictation, 'Вес, кг').value, input(dictation, 'Повторы').value]).toStrictEqual(['40', '10'])
+    change(dictation, 'Вес, кг', '42,5')
+    change(dictation, 'Повторы', '0')
+    fireEvent.click(dictation.getByRole('button', { name: 'Подтвердить' }))
+    expect(dictation.getByRole('alert').textContent).toBe('Введите целое положительное число повторов.')
+    await expect(readWorkoutDiary()).resolves.toMatchObject({
+      workout: {
+        exercises: [
+          {
+            sets: [
+              { weightKg: null, reps: null },
+              { weightKg: null, reps: null },
+            ],
+          },
+        ],
+      },
+    })
+
+    change(dictation, 'Повторы', '12')
+    fireEvent.click(dictation.getByRole('button', { name: 'Подтвердить' }))
+    await expectSaved()
+    expect(document.activeElement).toBe(opener)
+    await expect(readWorkoutDiary()).resolves.toMatchObject({
+      workout: {
+        exercises: [
+          {
+            sets: [
+              { weightKg: null, reps: null },
+              { weightKg: 42.5, reps: 12, completed: false },
+            ],
+          },
+        ],
+      },
+    })
+  })
+
+  it('оставляет значения после неоднозначной фразы и отмены предпросмотра, позволяя править вручную', async () => {
+    await seedWorkout([firstName])
+    openWorkout()
+    const card = await exercise()
+    const row = setRow(card, 1)
+    change(row, 'Вес, кг', '30')
+    change(row, 'Повторы', '8')
+    await expectSaved()
+    const opener = row.getByRole('button', { name: 'Ввести диктовкой' })
+    fireEvent.click(opener)
+    const dictation = within(card.getByRole('form', { name: 'Диктовка подхода 1' }))
+    change(dictation, 'Фраза для диктовки', '40 на 10 или 12')
+    fireEvent.click(dictation.getByRole('button', { name: 'Разобрать фразу' }))
+    expect(dictation.getByRole('alert').textContent).toContain('Не удалось разобрать фразу.')
+    expect([input(row, 'Вес, кг').value, input(row, 'Повторы').value]).toStrictEqual(['30', '8'])
+
+    change(dictation, 'Фраза для диктовки', '42,5 на 10')
+    fireEvent.click(dictation.getByRole('button', { name: 'Разобрать фразу' }))
+    fireEvent.click(dictation.getByRole('button', { name: 'Отмена' }))
+    expect(document.activeElement).toBe(opener)
+    await expect(readWorkoutDiary()).resolves.toMatchObject({
+      workout: { exercises: [{ sets: [{ weightKg: 30, reps: 8 }] }] },
+    })
+
+    change(row, 'Повторы', '9')
+    await expectSaved()
+    expect(input(row, 'Повторы').value).toBe('9')
+  })
+
+  it('показывает оба подтверждённых значения при сбое и сохраняет их вместе при повторе', async () => {
+    await seedWorkout([firstName])
+    openWorkout()
+    const card = await exercise()
+    const row = setRow(card, 1)
+    fireEvent.click(row.getByRole('button', { name: 'Ввести диктовкой' }))
+    const dictation = within(card.getByRole('form', { name: 'Диктовка подхода 1' }))
+    change(dictation, 'Фраза для диктовки', '40 на 10')
+    fireEvent.click(dictation.getByRole('button', { name: 'Разобрать фразу' }))
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(function abortWrite(this: IDBObjectStore) {
+      this.transaction.abort()
+      throw new DOMException('Сбой записи подхода', 'AbortError')
+    })
+
+    fireEvent.click(dictation.getByRole('button', { name: 'Подтвердить' }))
+    const error = await screen.findByRole('alert')
+    expect(error.textContent).toBe('Не удалось сохранить изменения.')
+    expect([input(row, 'Вес, кг').value, input(row, 'Повторы').value]).toStrictEqual(['40', '10'])
+    await expect(readWorkoutDiary()).resolves.toMatchObject({
+      workout: { exercises: [{ sets: [{ weightKg: null, reps: null }] }] },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить запись' }))
+    await expectSaved()
+    await expect(readWorkoutDiary()).resolves.toMatchObject({
+      workout: { exercises: [{ sets: [{ weightKg: 40, reps: 10 }] }] },
+    })
+  })
 })

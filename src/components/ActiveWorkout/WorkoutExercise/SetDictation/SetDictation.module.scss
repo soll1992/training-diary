@@ -1,0 +1,39 @@
+.form,
+.field {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0.5rem;
+}
+
+.form {
+  margin-block-start: 0.25rem;
+  padding: 0.5rem;
+  border: 1px solid #aebfb9;
+  border-radius: 0.5rem;
+}
+
+.field input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 3rem;
+  padding: 0.5rem;
+  border: 1px solid #687c74;
+  border-radius: 0.5rem;
+  font: inherit;
+  font-size: max(1rem, 1em);
+}
+
+.hint,
+.error {
+  margin: 0;
+}
+
+.error {
+  color: #862623;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
