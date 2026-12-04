@@ -2,6 +2,8 @@ import type { DBSchema, IDBPTransaction } from 'idb'
 
 import type { TActiveWorkout, TCatalogExercise, TCompletedWorkout, TExercisePhoto } from './diaryModel'
 
+import { createActiveWorkout } from './diaryModel'
+
 export interface IDiarySchema extends DBSchema {
   catalog: { key: string; value: TCatalogExercise }
   photos: { key: string; value: TExercisePhoto }
@@ -68,13 +70,7 @@ const writeActiveWorkout = (tx: TWriteTransaction) => {
         return { status: 'existing', workout: existing }
       }
 
-      const created = workout ?? {
-        id: crypto.randomUUID(),
-        name: '',
-        startedAt: Date.now(),
-        exercises: [],
-        rest: { durationSeconds: 90, current: null },
-      }
+      const created = workout ?? createActiveWorkout()
       await store.add(created, activeWorkoutKey)
 
       return { status: 'created', workout: created }

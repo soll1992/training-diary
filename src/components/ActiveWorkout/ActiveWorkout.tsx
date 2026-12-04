@@ -28,7 +28,8 @@ export const ActiveWorkout = ({ diary }: Props) => {
   const blocked = write.status === 'saving' || write.status === 'error'
   const editBlocked = blocked && !['rename', 'edit-note', 'edit-set'].includes(write.action)
   const { issue, incompleteSetIds } = getWorkoutCompletion(workout)
-  const finishIssue = write.status === 'rejected' ? write.message : finishAttempted && issue
+  const finishIssue =
+    write.status === 'rejected' && write.action.type === 'finish-workout' ? write.message : finishAttempted && issue
   const finishWorkout = (confirmedSetIds: string[]) =>
     submit({ type: 'finish-workout', workoutId: workout.id, confirmedSetIds })
 

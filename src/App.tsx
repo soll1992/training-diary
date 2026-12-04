@@ -52,7 +52,10 @@ export const App = () => {
         <Routes>
           <Route path="/" element={<HomePage diary={diary} />} />
           <Route path="/workout" element={<WorkoutPage diary={diary} />} />
-          <Route path="/history/:workoutId?" element={<HistoryPage key={diary.lastCompletedWorkoutId} />} />
+          <Route
+            path="/history/:workoutId?"
+            element={<HistoryPage key={diary.lastCompletedWorkoutId} diary={diary} />}
+          />
           <Route path="/backup" element={<BackupPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

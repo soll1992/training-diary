@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
+import type { TWorkoutDiaryController } from '@/hooks/useWorkoutDiary'
 import type { TCompletedWorkout } from '@/storage/diaryModel'
 
 import { readCompletedWorkout, readWorkoutHistory } from '@/storage/workoutDiary'
@@ -32,11 +33,68 @@ const HistoryList = ({ workouts }: { workouts: TCompletedWorkout[] }) =>
     </ol>
   )
 
-const WorkoutRecord = ({ workout }: { workout: TCompletedWorkout }) => (
+const RepeatWorkoutAction = ({ diary, historyId }: { diary: TWorkoutDiaryController; historyId: string }) => {
+  const { load, write, submit, retryLoad, retryWrite } = diary
+  if (load.status === 'loading') return <output>Проверяем активную тренировку…</output>
+  if (load.status === 'error') {
+    return (
+      <>
+        <p role="alert">Не удалось загрузить дневник.</p>
+        <button type="button" className={styles.retry} onClick={retryLoad}>
+          Повторить загрузку
+        </button>
+      </>
+    )
+  }
+  if (load.data.workout) {
+    return (
+      <div>
+        <p>Уже есть активная тренировка.</p>
+        <Link className={styles.back} to="/workout">
+          Продолжить текущую
+        </Link>
+      </div>
+    )
+  }
+  if (write.status === 'error') {
+    return (
+      <>
+        <p role="alert">Не удалось сохранить изменения дневника.</p>
+        <button type="button" className={styles.retry} onClick={retryWrite}>
+          Повторить запись
+        </button>
+      </>
+    )
+  }
+
+  const saving = write.status === 'saving'
+  const rejected =
+    write.status === 'rejected' && write.action.type === 'repeat-workout' && write.action.historyId === historyId
+
+  return (
+    <div>
+      {rejected ? <p role="alert">{write.message}</p> : null}
+      <button
+        type="button"
+        className={styles.repeat}
+        disabled={saving}
+        onClick={() => submit({ type: 'repeat-workout', historyId })}
+      >
+        Повторить тренировку
+      </button>
+      <output className={styles.repeatStatus}>
+        {saving && write.action === 'repeat-workout' ? 'Создаём копию…' : null}
+      </output>
+    </div>
+  )
+}
+
+const WorkoutRecord = ({ workout, diary }: { workout: TCompletedWorkout; diary: TWorkoutDiaryController }) => (
   <>
     <p>
       <WorkoutDate completedAt={workout.completedAt} />
     </p>
+    <RepeatWorkoutAction diary={diary} historyId={workout.id} />
     <ol className={styles.exercises}>
       {workout.exercises.map(({ catalogId, name, note, sets }) => (
         <li className={styles.exercise} key={catalogId}>
@@ -74,7 +132,7 @@ const loadHistory = async (
   }
 }
 
-const HistoryContent = ({ workoutId }: { workoutId?: string }) => {
+const HistoryContent = ({ workoutId, diary }: { workoutId?: string; diary: TWorkoutDiaryController }) => {
   const [load, setLoad] = useState<THistoryLoad>({ status: 'loading' })
   const lifecycle = useRef<AbortSignal>(null)
 
@@ -116,12 +174,12 @@ const HistoryContent = ({ workoutId }: { workoutId?: string }) => {
       ) : null}
       {load.status === 'ready' && !data ? <p>Запись тренировки не найдена.</p> : null}
       {Array.isArray(data) ? <HistoryList workouts={data} /> : null}
-      {record ? <WorkoutRecord workout={record} /> : null}
+      {record ? <WorkoutRecord workout={record} diary={diary} /> : null}
     </div>
   )
 }
 
-export const HistoryPage = () => {
+export const HistoryPage = ({ diary }: { diary: TWorkoutDiaryController }) => {
   const { workoutId } = useParams()
-  return <HistoryContent key={workoutId} workoutId={workoutId} />
+  return <HistoryContent key={workoutId} workoutId={workoutId} diary={diary} />
 }

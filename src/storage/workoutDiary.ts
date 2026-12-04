@@ -1,7 +1,8 @@
-import type { TActiveWorkout, TCatalogExercise, TCompletedWorkout, TWorkoutExercise } from './diaryModel'
+import type { TActiveWorkout, TCatalogExercise, TCompletedWorkout, TWorkoutExercise, TWorkoutSet } from './diaryModel'
 import type { TSetField, TSetPlan } from './workoutSets'
 
 import { openDiaryDatabase } from './diaryDatabase'
+import { createActiveWorkout } from './diaryModel'
 import { applySetPlan, canCompleteSet, createWorkoutSet, isValidSetValue } from './workoutSets'
 
 type TExerciseSelection = { id: string } | { name: string }
@@ -16,6 +17,7 @@ export type TWorkoutEdit =
 
 export type TWorkoutDiaryAction =
   | { type: 'create' }
+  | { type: 'repeat-workout'; historyId: string }
   | TWorkoutEdit
   | TSetCompletion
   | { type: 'set-rest-duration'; workoutId: string; durationSeconds: number }
@@ -26,7 +28,7 @@ export type TWorkoutDiaryAction =
   | TFinishWorkout
 
 type TWorkoutDiary = { workout: TActiveWorkout | undefined; catalog: TCatalogExercise[] }
-type TWorkoutDiaryWrite = TWorkoutDiary & { completionIssue?: string }
+type TWorkoutDiaryWrite = TWorkoutDiary & { writeIssue?: string }
 
 const stores = ['activeWorkout', 'catalog'] as const
 export const compactExerciseName = (name: string) => name.trim().replaceAll(/\s+/gu, ' ')
@@ -36,14 +38,14 @@ export const normalizeExerciseName = (name: string) => compactExerciseName(name)
 const newestFirst = (left: TCompletedWorkout, right: TCompletedWorkout) =>
   right.completedAt - left.completedAt || right.startedAt - left.startedAt
 
+const copySetValues = ({ weightKg, reps }: TWorkoutSet) => ({ ...createWorkoutSet(), weightKg, reps })
+
 const startExercise = (catalogId: string, history: TCompletedWorkout[]): TWorkoutExercise => {
   const previous = history
     .toSorted(newestFirst)
     .find(({ exercises }) => exercises.some((exercise) => exercise.catalogId === catalogId))
     ?.exercises.find((exercise) => exercise.catalogId === catalogId)
-  const copied = previous?.sets
-    .filter(({ completed }) => completed)
-    .map(({ weightKg, reps }) => ({ ...createWorkoutSet(), weightKg, reps }))
+  const copied = previous?.sets.filter(({ completed }) => completed).map((set) => copySetValues(set))
 
   return { catalogId, note: '', sets: copied?.length ? copied : [createWorkoutSet()] }
 }
@@ -202,7 +204,7 @@ const finishWorkout = ({ workoutId, confirmedSetIds }: TFinishWorkout) =>
     database.transaction([...stores, 'history'], async ({ activeWorkout, catalog, history }) => {
       const [workout, exercises] = await Promise.all([activeWorkout.get(), catalog.list()])
       if (workout?.id !== workoutId) {
-        return { workout, catalog: exercises, completionIssue: 'Активная тренировка изменилась' }
+        return { workout, catalog: exercises, writeIssue: 'Активная тренировка изменилась' }
       }
 
       const { issue, incompleteSetIds } = getWorkoutCompletion(workout)
@@ -210,7 +212,7 @@ const finishWorkout = ({ workoutId, confirmedSetIds }: TFinishWorkout) =>
       const completionIssue =
         issue ??
         (incompleteSetIds.some((id) => !confirmed.has(id)) ? 'Требуется подтверждение невыполненных подходов.' : null)
-      if (completionIssue) return { workout, catalog: exercises, completionIssue }
+      if (completionIssue) return { workout, catalog: exercises, writeIssue: completionIssue }
 
       await history.put(snapshotWorkout(workout, exercises))
       await activeWorkout.remove(workout.id)
@@ -218,8 +220,37 @@ const finishWorkout = ({ workoutId, confirmedSetIds }: TFinishWorkout) =>
     }),
   )
 
+const copyWorkout = ({ name, exercises }: TCompletedWorkout) =>
+  createActiveWorkout(
+    name,
+    exercises.map(({ catalogId, sets }) => ({
+      catalogId,
+      note: '',
+      sets: sets.map((set) => copySetValues(set)),
+    })),
+  )
+
+const repeatWorkout = (historyId: string) =>
+  withDatabase((database) =>
+    database.transaction([...stores, 'history'], async ({ activeWorkout, catalog, history }) => {
+      const [current, catalogExercises] = await Promise.all([activeWorkout.get(), catalog.list()])
+      if (current) {
+        return { workout: current, catalog: catalogExercises, writeIssue: 'Уже есть активная тренировка.' }
+      }
+
+      const source = await history.get(historyId)
+      if (!source) {
+        return { workout: undefined, catalog: catalogExercises, writeIssue: 'Запись тренировки не найдена.' }
+      }
+
+      const { workout } = await activeWorkout.create(copyWorkout(source))
+      return { workout, catalog: catalogExercises }
+    }),
+  )
+
 export const writeWorkoutDiary = (action: TWorkoutDiaryAction): Promise<TWorkoutDiaryWrite> => {
   if (action.type === 'finish-workout') return finishWorkout(action)
+  if (action.type === 'repeat-workout') return repeatWorkout(action.historyId)
 
   return withDatabase((database) =>
     database.transaction(action.type === 'add-exercise' ? [...stores, 'history'] : stores, async (scope) => {

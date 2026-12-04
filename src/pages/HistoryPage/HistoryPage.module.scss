@@ -32,7 +32,8 @@
   min-block-size: 3rem;
 }
 
-.retry {
+.retry,
+.repeat {
   min-block-size: 3rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid #687c74;
@@ -41,6 +42,26 @@
   color: #172824;
   font: inherit;
   cursor: pointer;
+}
+
+.repeatStatus {
+  display: block;
+
+  &:not(:empty) {
+    margin-block-start: 0.5rem;
+  }
+}
+
+.repeat {
+  border-color: #075647;
+  background: #075647;
+  color: #fff;
+  font-weight: 600;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
 }
 
 .exerciseName,

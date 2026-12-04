@@ -10,7 +10,7 @@ type TLoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready
 type TWriteState =
   | { status: 'idle' | 'saved' }
   | { status: 'saving' | 'error'; action: TWorkoutDiaryAction['type'] }
-  | { status: 'rejected'; message: string }
+  | { status: 'rejected'; action: TWorkoutDiaryAction; message: string }
 
 const editKey = (action: TWorkoutEdit) => {
   const { type, workoutId } = action
@@ -75,6 +75,9 @@ export const useWorkoutDiary = () => {
   const navigateAfterWrite = (action: TWorkoutDiaryAction) => {
     const path = visiblePath.current
     if (action.type === 'create' && path === '/') void navigate('/workout')
+    if (action.type === 'repeat-workout' && (path === '/' || path === `/history/${action.historyId}`)) {
+      void navigate('/workout')
+    }
     if (action.type === 'remove-workout' && path === '/workout') void navigate('/', { replace: true })
     if (action.type !== 'finish-workout') return
 
@@ -89,14 +92,14 @@ export const useWorkoutDiary = () => {
     try {
       for (let [action] = pending.current; action; [action] = pending.current) {
         setWrite({ status: 'saving', action: action.type })
-        const { completionIssue, ...data } = await writeWorkoutDiary(action)
+        const { writeIssue, ...data } = await writeWorkoutDiary(action)
         setStored({ status: 'ready', data })
 
         // Пока идёт запись, в очереди может появиться более свежая правка того же поля.
         if (pending.current[0] !== action) continue
         updateQueue(pending.current.slice(1))
-        if (completionIssue) {
-          setWrite({ status: 'rejected', message: completionIssue })
+        if (writeIssue) {
+          setWrite({ status: 'rejected', action, message: writeIssue })
           writing.current = false
           return
         }
@@ -106,7 +109,12 @@ export const useWorkoutDiary = () => {
       setWrite({ status: 'saved' })
     } catch {
       const [action] = pending.current
-      if (action) setWrite({ status: 'error', action: action.type })
+      if (action?.type === 'repeat-workout') {
+        updateQueue([])
+        setWrite({ status: 'rejected', action, message: 'Не удалось создать копию. Попробуйте ещё раз.' })
+      } else if (action) {
+        setWrite({ status: 'error', action: action.type })
+      }
     }
 
     writing.current = false
