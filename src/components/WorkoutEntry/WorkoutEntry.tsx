@@ -33,6 +33,9 @@ export const WorkoutEntry = ({ diary: { load, write, retryLoad, retryWrite, subm
 
   return (
     <div className={styles.entry}>
+      {write.status === 'rejected' && write.action.type === 'finish-workout' ? (
+        <p role="alert">{write.message}</p>
+      ) : null}
       {write.status === 'error' ? (
         <>
           <p role="alert">Не удалось создать тренировку.</p>

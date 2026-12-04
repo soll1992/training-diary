@@ -41,3 +41,11 @@ export type TCompletedWorkout = TWorkout & {
   completedAt: number
   exercises: (TWorkoutExercise & { name: string })[]
 }
+
+export const createActiveWorkout = (name = '', exercises: TWorkoutExercise[] = []): TActiveWorkout => ({
+  id: crypto.randomUUID(),
+  name,
+  startedAt: Date.now(),
+  exercises,
+  rest: { durationSeconds: 90, current: null },
+})

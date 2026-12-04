@@ -3,6 +3,8 @@ import { useRef, useState } from 'react'
 import type { TWorkoutDiaryController } from '@/hooks/useWorkoutDiary'
 import type { TActiveWorkout } from '@/storage/diaryModel'
 
+import { getWorkoutCompletion } from '@/storage/workoutDiary'
+
 import styles from './ActiveWorkout.module.scss'
 import { ExercisePicker } from './ExercisePicker'
 import { RestCountdown } from './RestCountdown'
@@ -18,11 +20,18 @@ export const ActiveWorkout = ({ diary }: Props) => {
   const { write, retryWrite, submit } = diary
   const { workout, catalog } = diary.load.data
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [finishAttempted, setFinishAttempted] = useState(false)
   const pickerToggle = useRef<HTMLButtonElement>(null)
   const deleteDialog = useRef<HTMLDialogElement>(null)
+  const finishDialog = useRef<HTMLDialogElement>(null)
   const names = new Map(catalog.map(({ id, name }) => [id, name]))
   const blocked = write.status === 'saving' || write.status === 'error'
   const editBlocked = blocked && !['rename', 'edit-note', 'edit-set'].includes(write.action)
+  const { issue, incompleteSetIds } = getWorkoutCompletion(workout)
+  const finishIssue =
+    write.status === 'rejected' && write.action.type === 'finish-workout' ? write.message : finishAttempted && issue
+  const finishWorkout = (confirmedSetIds: string[]) =>
+    submit({ type: 'finish-workout', workoutId: workout.id, confirmedSetIds })
 
   return (
     <div className={styles.workout}>
@@ -42,7 +51,11 @@ export const ActiveWorkout = ({ diary }: Props) => {
           {write.status === 'saving' ? <span>Сохраняем…</span> : null}
           {write.status === 'error' ? (
             <>
-              <span role="alert">Не удалось сохранить изменения.</span>
+              <span role="alert">
+                {write.action === 'finish-workout'
+                  ? 'Не удалось завершить тренировку.'
+                  : 'Не удалось сохранить изменения.'}
+              </span>
               <button type="button" onClick={retryWrite}>
                 Повторить запись
               </button>
@@ -128,6 +141,42 @@ export const ActiveWorkout = ({ diary }: Props) => {
           onAdd={(exercise) => submit({ type: 'add-exercise', workoutId: workout.id, exercise })}
         />
       </section>
+      {finishIssue ? <p role="alert">{finishIssue}</p> : null}
+      <button
+        type="button"
+        className={styles.finishButton}
+        disabled={blocked}
+        onClick={() => {
+          setFinishAttempted(true)
+          if (issue) return
+          if (incompleteSetIds.length > 0) finishDialog.current?.showModal()
+          else finishWorkout([])
+        }}
+      >
+        Завершить тренировку
+      </button>
+      <dialog
+        className={styles.dialog}
+        ref={finishDialog}
+        aria-labelledby="finish-workout-title"
+        aria-describedby="finish-workout-description"
+      >
+        <h2 id="finish-workout-title">Завершить тренировку?</h2>
+        <p id="finish-workout-description">Есть невыполненные подходы. Они сохранятся в истории без отметок.</p>
+        <form method="dialog" className={styles.dialogActions}>
+          <button type="submit">Продолжить тренировку</button>
+          <button
+            type="button"
+            className={styles.finishButton}
+            onClick={() => {
+              finishDialog.current?.close()
+              finishWorkout(incompleteSetIds)
+            }}
+          >
+            Подтвердить завершение
+          </button>
+        </form>
+      </dialog>
       <button
         type="button"
         className={styles.deleteButton}
