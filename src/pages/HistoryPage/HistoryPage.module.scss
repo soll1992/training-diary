@@ -15,14 +15,14 @@
   display: grid;
   gap: 0.5rem;
   padding: 0.75rem;
-  border: 1px solid #aebfb9;
+  border: 1px solid var(--color-border);
   border-radius: 0.75rem;
-  background: #f0f5f2;
+  background: var(--color-canvas);
 }
 
 .workoutLink,
 .back {
-  color: #075647;
+  color: var(--color-accent);
   text-underline-offset: 0.2em;
 }
 
@@ -36,10 +36,10 @@
 .repeat {
   min-block-size: 3rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #687c74;
+  border: 1px solid var(--color-control-border);
   border-radius: 0.5rem;
-  background: #fff;
-  color: #172824;
+  background: var(--color-surface);
+  color: var(--color-text);
   font: inherit;
   cursor: pointer;
 }
@@ -53,9 +53,9 @@
 }
 
 .repeat {
-  border-color: #075647;
-  background: #075647;
-  color: #fff;
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font-weight: 600;
 
   &:disabled {
@@ -86,7 +86,7 @@
 
 .set {
   padding-block: 0.375rem;
-  border-block-start: 1px solid #aebfb9;
+  border-block-start: 1px solid var(--color-border);
 }
 
 .setValue {
@@ -95,9 +95,9 @@
 }
 
 .completed {
-  color: #075647;
+  color: var(--color-accent);
 }
 
 .incomplete {
-  color: #435b53;
+  color: var(--color-muted);
 }

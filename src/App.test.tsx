@@ -18,6 +18,8 @@ describe('Навигация дневника', () => {
   afterEach(() => {
     cleanup()
     globalThis.history.replaceState(null, '', '/')
+    delete document.documentElement.dataset.theme
+    localStorage.removeItem('training-diary:theme:v1')
   })
 
   it('переходит с главной к тренировке и переносит фокус', () => {
@@ -47,5 +49,19 @@ describe('Навигация дневника', () => {
 
     screen.getByRole('heading', { level: 1, name: 'Дневник тренировок' })
     expect(globalThis.location.hash).toBe('#/')
+  })
+
+  it('сохраняет выбранную на главной тему при переходе между экранами', () => {
+    openApp('')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Включить светлую тему' }))
+    fireEvent.click(screen.getByRole('link', { name: 'История' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Главная' }))
+
+    expect(localStorage.getItem('training-diary:theme:v1')).toBe('light')
+    fireEvent.click(screen.getByRole('button', { name: 'Включить тёмную тему' }))
+
+    expect(screen.getByRole('button', { name: 'Включить светлую тему' })).toBeDefined()
+    expect(localStorage.getItem('training-diary:theme:v1')).toBe('dark')
   })
 })

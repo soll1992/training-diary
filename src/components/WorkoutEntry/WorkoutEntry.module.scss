@@ -15,10 +15,10 @@
   align-items: center;
   min-block-size: 3rem;
   padding: 0.5rem 1rem;
-  border: 1px solid #075647;
+  border: 1px solid var(--color-accent);
   border-radius: 0.5rem;
-  background: #075647;
-  color: #fff;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font: inherit;
   font-weight: 600;
   text-decoration: none;

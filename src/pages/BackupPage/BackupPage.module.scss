@@ -8,16 +8,16 @@
   min-block-size: 2.75rem;
   max-inline-size: 100%;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #aebfb9;
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
-  background: #f0f5f2;
-  color: #172824;
+  background: var(--color-canvas);
+  color: var(--color-text);
   font: inherit;
   cursor: pointer;
 
   &:disabled,
   &[aria-disabled='true'] {
-    color: #53625d;
+    color: var(--color-disabled);
     cursor: default;
   }
 }
@@ -25,10 +25,10 @@
 .dialog {
   inline-size: min(28rem, calc(100% - 2rem));
   padding: clamp(1rem, 4vw, 1.5rem);
-  border: 1px solid #aebfb9;
+  border: 1px solid var(--color-border);
   border-radius: 0.75rem;
-  background: #fff;
-  color: #172824;
+  background: var(--color-surface);
+  color: var(--color-text);
 
   &:modal {
     overscroll-behavior: contain;
@@ -36,7 +36,7 @@
 
   &::backdrop {
     overflow: hidden;
-    background: rgb(23 40 36 / 55%);
+    background: var(--color-backdrop);
     overscroll-behavior: contain;
   }
 }
@@ -52,7 +52,7 @@
 }
 
 .replace {
-  border-color: #862623;
-  background: #862623;
-  color: #fff;
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
 }
