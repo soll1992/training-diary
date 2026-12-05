@@ -28,6 +28,18 @@ type Props = {
 }
 
 const fields = ['weightKg', 'reps'] as const
+const setIconProps = {
+  width: 20,
+  height: 20,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': true,
+} as const
+
 type TSetRemoval = { setId: string; index: number }
 
 const keepSetActionVisible = (button: HTMLElement) => {
@@ -101,63 +113,81 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
                   Подход {index + 1}
                   {set.completed ? ' · выполнен' : ''}
                 </legend>
-                {fields.map((field) => (
-                  <SetValueInput
-                    key={`${field}-${dictationRevisions[set.id] ?? 0}`}
-                    field={field}
-                    value={set[field]}
-                    readOnly={readOnly || set.completed}
-                    onChange={(value) => submit({ type: 'edit-set', ...target, setId: set.id, field, value })}
-                  />
-                ))}
-                <button
-                  type="button"
-                  className={styles.setCompletion}
-                  aria-disabled={busy || (!set.completed && !canCompleteSet(set))}
-                  onClick={(event) => {
-                    if (busy) return
-                    if (!set.completed && (!canCompleteSet(set) || !event.currentTarget.form?.reportValidity())) return
-                    if (activeDictation?.target.setId === set.id) dictation.close()
-                    submit({ type: 'complete-set', ...target, setId: set.id, completed: !set.completed })
-                  }}
-                >
-                  {set.completed ? 'Снять отметку' : 'Отметить выполненным'}
-                </button>
-                {set.completed ? null : (
+                <div className={styles.setValues}>
+                  {fields.map((field) => (
+                    <SetValueInput
+                      key={`${field}-${dictationRevisions[set.id] ?? 0}`}
+                      field={field}
+                      value={set[field]}
+                      readOnly={readOnly || set.completed}
+                      onChange={(value) => submit({ type: 'edit-set', ...target, setId: set.id, field, value })}
+                    />
+                  ))}
+                </div>
+                <div className={styles.setActions}>
                   <button
                     type="button"
-                    className={styles.setCompletion}
-                    disabled={readOnly}
+                    className={styles.setIconButton}
+                    aria-label={`Выполнение подхода ${index + 1}`}
+                    aria-pressed={set.completed}
+                    aria-disabled={busy || (!set.completed && !canCompleteSet(set))}
+                    title={set.completed ? 'Снять отметку' : 'Отметить выполненным'}
+                    onClick={(event) => {
+                      if (busy) return
+                      if (!set.completed && (!canCompleteSet(set) || !event.currentTarget.form?.reportValidity())) {
+                        return
+                      }
+                      if (activeDictation?.target.setId === set.id) dictation.close()
+                      submit({ type: 'complete-set', ...target, setId: set.id, completed: !set.completed })
+                    }}
+                  >
+                    <svg {...setIconProps}>
+                      <circle cx="12" cy="12" r="9" />
+                      {set.completed ? <path d="m8 12 3 3 5-6" /> : null}
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.setIconButton}
+                    aria-label={`Надиктовать подход ${index + 1}`}
+                    disabled={readOnly || set.completed}
                     aria-expanded={activeDictation?.target.setId === set.id}
                     aria-controls={activeDictation?.target.setId === set.id ? dictationFormId : undefined}
+                    title="Надиктовать подход"
                     onClick={(event) => {
                       if (activeDictation?.target.setId === set.id) dictation.close()
                       else dictation.start({ catalogId, setId: set.id }, event.currentTarget)
                     }}
                   >
-                    Микрофон
+                    <svg {...setIconProps}>
+                      <rect x="9" y="3" width="6" height="12" rx="3" />
+                      <path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3" />
+                    </svg>
                   </button>
-                )}
-                <button
-                  type="button"
-                  data-remove-set=""
-                  className={styles.setAction}
-                  aria-label={`Удалить подход ${index + 1}`}
-                  aria-disabled={busy}
-                  onClick={(event) => {
-                    if (busy) return
-                    event.currentTarget.focus({ preventScroll: true })
-                    const removal = { setId: set.id, index }
-                    if (needsSetRemovalConfirmation(set)) {
-                      setConfirmation(removal)
-                      dialog.current?.showModal()
-                    } else {
-                      removeSet(removal, false)
-                    }
-                  }}
-                >
-                  Удалить подход
-                </button>
+                  <button
+                    type="button"
+                    data-remove-set=""
+                    className={styles.setIconButton}
+                    aria-label={`Удалить подход ${index + 1}`}
+                    aria-disabled={busy}
+                    title="Удалить подход"
+                    onClick={(event) => {
+                      if (busy) return
+                      event.currentTarget.focus({ preventScroll: true })
+                      const removal = { setId: set.id, index }
+                      if (needsSetRemovalConfirmation(set)) {
+                        setConfirmation(removal)
+                        dialog.current?.showModal()
+                      } else {
+                        removeSet(removal, false)
+                      }
+                    }}
+                  >
+                    <svg {...setIconProps}>
+                      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6" />
+                    </svg>
+                  </button>
+                </div>
               </fieldset>
             </form>
             {!set.completed && activeDictation?.target.setId === set.id ? (
