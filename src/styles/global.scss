@@ -4,10 +4,56 @@
   box-sizing: border-box;
 }
 
+:root {
+  color-scheme: dark;
+  --color-canvas: #101915;
+  --color-surface: #1a2821;
+  --color-text: #e8f4ed;
+  --color-muted: #b6c8be;
+  --color-disabled: #a7b9af;
+  --color-border: #617b6e;
+  --color-control-border: #7e9689;
+  --color-accent: #8edbbb;
+  --color-on-accent: #10251b;
+  --color-success: #a3deb9;
+  --color-error: #ffb3af;
+  --color-danger-border: #ee9892;
+  --color-danger: #ffb3af;
+  --color-on-danger: #3a1513;
+  --color-focus: #b3f4d7;
+  background: var(--color-canvas);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-canvas: #f0f5f2;
+  --color-surface: #fff;
+  --color-text: #172824;
+  --color-muted: #435b53;
+  --color-disabled: #53625d;
+  --color-border: #aebfb9;
+  --color-control-border: #687c74;
+  --color-accent: #075647;
+  --color-on-accent: #fff;
+  --color-success: #32584c;
+  --color-error: #862623;
+  --color-danger-border: #963b35;
+  --color-danger: #862623;
+  --color-on-danger: #fff;
+  --color-focus: #075647;
+}
+
+dialog::backdrop {
+  --color-backdrop: rgb(0 0 0 / 65%);
+}
+
+:root[data-theme='light'] dialog::backdrop {
+  --color-backdrop: rgb(23 40 36 / 55%);
+}
+
 body {
   margin: 0;
-  background: #f0f5f2;
-  color: #172824;
+  color: var(--color-text);
   font-family: system-ui, sans-serif;
   line-height: 1.5;
 }
@@ -19,6 +65,6 @@ h1 {
 }
 
 :focus-visible {
-  outline: 2px solid #075647;
+  outline: 2px solid var(--color-focus);
   outline-offset: 3px;
 }

@@ -6,10 +6,10 @@
   button {
     min-block-size: 3rem;
     padding: 0.5rem 0.75rem;
-    border: 1px solid #687c74;
+    border: 1px solid var(--color-control-border);
     border-radius: 0.5rem;
-    background: #fff;
-    color: #172824;
+    background: var(--color-surface);
+    color: var(--color-text);
     font: inherit;
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -34,10 +34,10 @@
     inline-size: 100%;
     min-block-size: 3rem;
     padding: 0.5rem 0.75rem;
-    border: 1px solid #687c74;
+    border: 1px solid var(--color-control-border);
     border-radius: 0.5rem;
-    background: #fff;
-    color: #172824;
+    background: var(--color-surface);
+    color: var(--color-text);
     font: inherit;
     font-size: max(1rem, 1em);
   }
@@ -49,10 +49,10 @@
   gap: 0.5rem;
   align-items: center;
   min-block-size: 1.5rem;
-  color: #32584c;
+  color: var(--color-success);
 
   [role='alert'] {
-    color: #862623;
+    color: var(--color-error);
   }
 }
 
@@ -68,7 +68,7 @@
 }
 
 .muted {
-  color: #435b53;
+  color: var(--color-muted);
 }
 
 .exerciseList,
@@ -87,9 +87,9 @@
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #aebfb9;
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .exerciseName {
@@ -103,32 +103,32 @@
 .picker {
   margin-block-start: 0.75rem;
   padding: clamp(0.75rem, 3vw, 1rem);
-  border: 1px solid #aebfb9;
+  border: 1px solid var(--color-border);
   border-radius: 0.75rem;
-  background: #f0f5f2;
+  background: var(--color-canvas);
 }
 
 .workout .addButton,
 .workout .create,
 .workout .finishButton {
-  border-color: #075647;
-  background: #075647;
-  color: #fff;
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .workout .deleteButton {
   justify-self: start;
-  border-color: #963b35;
-  color: #862623;
+  border-color: var(--color-danger-border);
+  color: var(--color-error);
 }
 
 .dialog {
   inline-size: min(28rem, calc(100% - 2rem));
   padding: clamp(1rem, 4vw, 1.5rem);
-  border: 1px solid #aebfb9;
+  border: 1px solid var(--color-border);
   border-radius: 0.75rem;
-  background: #fff;
-  color: #172824;
+  background: var(--color-surface);
+  color: var(--color-text);
 
   &:modal {
     overscroll-behavior: contain;
@@ -136,7 +136,7 @@
 
   &::backdrop {
     overflow: hidden;
-    background: rgb(23 40 36 / 55%);
+    background: var(--color-backdrop);
     overscroll-behavior: contain;
   }
 }
@@ -148,7 +148,7 @@
 }
 
 .workout .confirmButton {
-  border-color: #862623;
-  background: #862623;
-  color: #fff;
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
 }

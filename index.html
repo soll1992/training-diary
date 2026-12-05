@@ -1,9 +1,21 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#075647" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#101915" />
+    <script>
+      try {
+        if (localStorage.getItem('training-diary:theme:v1') === 'light') {
+          document.documentElement.dataset.theme = 'light'
+          document.querySelector('meta[name="color-scheme"]').content = 'light'
+          document.querySelector('meta[name="theme-color"]').content = '#075647'
+        }
+      } catch {
+        // Если локальное хранилище недоступно, действует тёмная тема по умолчанию.
+      }
+    </script>
     <link rel="icon" type="image/png" href="%BASE_URL%icons/app-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%icons/apple-touch-icon.png" />
     <title>Дневник тренировок</title>

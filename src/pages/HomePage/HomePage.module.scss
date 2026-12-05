@@ -1,0 +1,19 @@
+.theme {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-block-start: 1.5rem;
+
+  select {
+    min-block-size: 2.75rem;
+    max-inline-size: 100%;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--color-control-border);
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+  }
+}

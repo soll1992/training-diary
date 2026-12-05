@@ -24,18 +24,18 @@
   min-block-size: 3rem;
   block-size: 100%;
   padding: 0.5rem;
-  border: 1px solid #aebfb9;
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
-  background: #fff;
-  color: #172824;
+  background: var(--color-surface);
+  color: var(--color-text);
   overflow-wrap: anywhere;
   text-align: center;
   text-decoration: none;
 
   &[aria-current='page'] {
-    border-color: #075647;
-    background: #075647;
-    color: #fff;
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
@@ -44,9 +44,9 @@
 .main {
   margin-block-start: 1rem;
   padding: clamp(1.25rem, 5vw, 2.5rem);
-  border: 1px solid #aebfb9;
+  border: 1px solid var(--color-border);
   border-radius: 1rem;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .pwaNotice {
@@ -56,9 +56,9 @@
   gap: 0.5rem 1rem;
   margin-block-start: 1rem;
   padding: 0.75rem;
-  border: 1px solid #aebfb9;
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--color-surface);
 
   p {
     margin: 0;
@@ -67,10 +67,10 @@
   button {
     min-block-size: 2.75rem;
     padding: 0.5rem 0.75rem;
-    border: 1px solid #075647;
+    border: 1px solid var(--color-accent);
     border-radius: 0.5rem;
-    background: #075647;
-    color: #fff;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
     font: inherit;
   }
 }
