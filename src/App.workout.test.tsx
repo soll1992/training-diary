@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { deleteDB } from 'idb'
 import assert from 'node:assert/strict'
 import { HashRouter } from 'react-router'
@@ -35,6 +35,7 @@ describe('Активная тренировка', () => {
   afterEach(async () => {
     cleanup()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     globalThis.history.replaceState(null, '', '/')
     await deleteDB('training-diary')
   })
@@ -57,8 +58,13 @@ describe('Активная тренировка', () => {
 
     cleanup()
     openApp()
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    vi.stubGlobal('scrollY', 120)
+    vi.stubGlobal('scrollTo', scrollTo)
     fireEvent.click(await screen.findByRole('link', { name: 'Продолжить тренировку' }))
     const restored = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Название тренировки' })
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' })
+    expect(document.activeElement).toBe(screen.getByRole('main', { name: 'Тренировка' }))
     expect(restored.value).toBe('Ноги')
     expect(screen.getByRole('heading', { name: 'Жим ногами' })).toBeDefined()
   })
@@ -73,17 +79,37 @@ describe('Активная тренировка', () => {
 
     fireEvent.change(search, { target: { value: 'жим  ногами' } })
     expect(screen.queryByRole('button', { name: /создать/iu })).toBeNull()
-    expect(screen.getByText('Уже добавлено')).toBeDefined()
+    screen.getByText('Уже добавлено')
 
     fireEvent.click(screen.getByRole('button', { name: 'Удалить «Жим ногами»' }))
     await screen.findByText('Упражнений пока нет.')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Скрыть поиск' }))
     fireEvent.change(search, { target: { value: 'ногами' } })
     fireEvent.click(screen.getByRole('button', { name: 'Добавить «Жим ногами»' }))
     await screen.findByRole('heading', { name: 'Жим ногами' })
+    const matches = within(screen.getByRole('list', { name: 'Совпадения в каталоге' }))
+    expect(document.activeElement).toBe(matches.getByRole('listitem'))
 
     const { workout, catalog } = await readWorkoutDiary()
     expect(catalog).toMatchObject([{ name: 'Жим ногами' }])
     expect(workout?.exercises).toMatchObject([{ catalogId: catalog[0]?.id }])
+  })
+
+  it('после удаления упражнения переносит фокус на следующее упражнение', async () => {
+    const { workout } = await writeWorkoutDiary({ type: 'create' })
+    assert(workout)
+    for (const name of ['Жим ногами', 'Сгибание ног']) {
+      await writeWorkoutDiary({ type: 'add-exercise', workoutId: workout.id, exercise: { name } })
+    }
+
+    openApp('#/workout')
+    const remove = await screen.findByRole('button', { name: 'Удалить «Жим ногами»' })
+    remove.focus()
+    fireEvent.click(remove)
+
+    const next = screen.getByRole('heading', { name: 'Сгибание ног' })
+    await waitFor(() => expect(document.activeElement).toBe(next))
+    expect(screen.queryByRole('heading', { name: 'Жим ногами' })).toBeNull()
   })
 
   it('сводит одновременное добавление вариантов названия к одной записи', async () => {

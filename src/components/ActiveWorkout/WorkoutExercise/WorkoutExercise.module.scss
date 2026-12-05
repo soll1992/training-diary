@@ -54,11 +54,12 @@
 .setCompletion {
   grid-column: 1 / -1;
   justify-self: start;
+}
 
-  &[aria-disabled='true'] {
-    opacity: 0.6;
-    cursor: default;
-  }
+.planSubmit[aria-disabled='true'],
+.setCompletion[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .noteDictation {
