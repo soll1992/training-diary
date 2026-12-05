@@ -54,12 +54,14 @@ describe('Навигация дневника', () => {
   it('сохраняет выбранную на главной тему при переходе между экранами', () => {
     openApp('')
 
-    expect(screen.getByRole('combobox', { name: 'Тема' })).toHaveProperty('value', 'dark')
-    fireEvent.change(screen.getByRole('combobox', { name: 'Тема' }), { target: { value: 'light' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Включить светлую тему' }))
     fireEvent.click(screen.getByRole('link', { name: 'История' }))
     fireEvent.click(screen.getByRole('link', { name: 'Главная' }))
 
-    expect(screen.getByRole('combobox', { name: 'Тема' })).toHaveProperty('value', 'light')
     expect(localStorage.getItem('training-diary:theme:v1')).toBe('light')
+    fireEvent.click(screen.getByRole('button', { name: 'Включить тёмную тему' }))
+
+    expect(screen.getByRole('button', { name: 'Включить светлую тему' })).toBeDefined()
+    expect(localStorage.getItem('training-diary:theme:v1')).toBe('dark')
   })
 })

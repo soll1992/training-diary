@@ -6,21 +6,21 @@
 
 :root {
   color-scheme: dark;
-  --color-canvas: #101915;
-  --color-surface: #1a2821;
-  --color-text: #e8f4ed;
-  --color-muted: #b6c8be;
-  --color-disabled: #a7b9af;
-  --color-border: #617b6e;
-  --color-control-border: #7e9689;
-  --color-accent: #8edbbb;
-  --color-on-accent: #10251b;
-  --color-success: #a3deb9;
+  --color-canvas: #111827;
+  --color-surface: #1e293b;
+  --color-text: #edf2fa;
+  --color-muted: #b8c5d6;
+  --color-disabled: #a4b1c3;
+  --color-border: #64748b;
+  --color-control-border: #8191a8;
+  --color-accent: #9fc3ff;
+  --color-on-accent: #14223a;
+  --color-success: #9dd9bd;
   --color-error: #ffb3af;
   --color-danger-border: #ee9892;
   --color-danger: #ffb3af;
   --color-on-danger: #3a1513;
-  --color-focus: #b3f4d7;
+  --color-focus: #bfdbfe;
   background: var(--color-canvas);
 }
 
