@@ -1,3 +1,5 @@
+import 'fake-indexeddb/auto'
+
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { HashRouter } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -22,15 +24,18 @@ describe('Навигация дневника', () => {
     localStorage.removeItem('training-diary:theme:v1')
   })
 
-  it('переходит с главной к тренировке и переносит фокус', () => {
+  it('из пустого дневника переходит с главной на экран начала тренировки и переносит фокус', async () => {
     openApp('')
 
     screen.getByRole('heading', { level: 1, name: 'Дневник тренировок' })
-    fireEvent.click(screen.getByRole('link', { name: 'Тренировка' }))
+    expect(screen.queryByRole('button', { name: 'Новая тренировка' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Последняя тренировка' })).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'К тренировке' }))
 
     expect(globalThis.location.hash).toBe('#/workout')
     screen.getByRole('link', { name: 'Тренировка', current: 'page' })
     expect(document.activeElement).toBe(screen.getByRole('main', { name: 'Тренировка' }))
+    await screen.findByRole('button', { name: 'Новая тренировка' })
   })
 
   it.each([

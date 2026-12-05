@@ -41,6 +41,7 @@ describe('Активная тренировка', () => {
 
   it('восстанавливает последнее название и упражнение при повторном входе', async () => {
     openApp()
+    fireEvent.click(screen.getByRole('link', { name: 'К тренировке' }))
     const name = await startWorkout()
     fireEvent.change(name, { target: { value: 'Н' } })
     fireEvent.change(name, { target: { value: 'Ноги' } })
@@ -56,7 +57,7 @@ describe('Активная тренировка', () => {
 
     cleanup()
     openApp()
-    fireEvent.click(await screen.findByRole('link', { name: 'Продолжить' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Продолжить тренировку' }))
     const restored = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Название тренировки' })
     expect(restored.value).toBe('Ноги')
     expect(screen.getByRole('heading', { name: 'Жим ногами' })).toBeDefined()
@@ -101,7 +102,7 @@ describe('Активная тренировка', () => {
   })
 
   it('даёт повторить добавление после сбоя записи и сохраняет введённое название', async () => {
-    openApp()
+    openApp('#/workout')
     await startWorkout()
     const search = openPicker()
     fireEvent.change(search, { target: { value: 'Жим ногами' } })

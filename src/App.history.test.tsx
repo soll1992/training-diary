@@ -137,7 +137,9 @@ describe('Завершение тренировки и история', () => {
     fireEvent.click(entry)
     await screen.findByRole('heading', { level: 1, name: workout.name })
     fireEvent.click(screen.getByRole('link', { name: 'Главная' }))
-    await screen.findByRole('button', { name: 'Новая тренировка' })
+    expect(screen.getByRole('link', { name: 'К тренировке' })).toBeDefined()
+    fireEvent.click(await screen.findByRole('link', { name: 'Последняя тренировка' }))
+    await screen.findByRole('heading', { level: 1, name: workout.name })
   })
 
   it('при сбое удаления активной записи откатывает историю и даёт повторить завершение', async () => {
@@ -212,7 +214,7 @@ describe('Завершение тренировки и история', () => {
           ],
         }),
         history.put({
-          id: 'new',
+          id: 'old-z-new',
           name: 'Свежая тренировка',
           startedAt,
           completedAt: startedAt + 3,
@@ -233,7 +235,13 @@ describe('Завершение тренировки и история', () => {
     await screen.findByRole('heading', { name: exercise.name })
     expect(screen.queryByRole('heading', { name: currentName })).toBeNull()
 
+    cleanup()
+    openApp('/')
+    fireEvent.click(await screen.findByRole('link', { name: 'Последняя тренировка' }))
+    await screen.findByRole('heading', { level: 1, name: 'Свежая тренировка' })
+
     fireEvent.click(screen.getByRole('link', { name: 'Главная' }))
+    fireEvent.click(screen.getByRole('link', { name: 'К тренировке' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Новая тренировка' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Добавить упражнение' }))
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Жим' } })
