@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 import type { TCatalogExercise, TWorkoutExercise } from '@/storage/diaryModel'
 
@@ -17,6 +17,7 @@ type Props = {
 export const ExercisePicker = ({ open, blocked, catalog, exercises, onAdd }: Props) => {
   const [query, setQuery] = useState('')
   const search = useRef<HTMLInputElement>(null)
+  const additionFocus = useRef<{ target: HTMLElement | null; exerciseCount: number }>(null)
   const normalized = normalizeExerciseName(query)
   const matches = catalog
     .filter(({ name }) => normalizeExerciseName(name).includes(normalized))
@@ -29,10 +30,23 @@ export const ExercisePicker = ({ open, blocked, catalog, exercises, onAdd }: Pro
     input?.focus()
   }, [])
 
-  const add = (exercise: { id: string } | { name: string }) => {
+  useLayoutEffect(() => {
+    const pending = additionFocus.current
+    if (!pending || exercises.length <= pending.exerciseCount) return
+
+    additionFocus.current = null
+    const { target } = pending
+    if (!target || document.activeElement !== target) return
+
+    const { top, bottom } = target.getBoundingClientRect()
+    if (top < 0 || bottom > window.innerHeight) target.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [exercises.length])
+
+  const add = (exercise: { id: string } | { name: string }, target: HTMLElement | null) => {
     if (blocked) return
 
-    search.current?.focus()
+    additionFocus.current = { target, exerciseCount: exercises.length }
+    target?.focus({ preventScroll: true })
     onAdd(exercise)
   }
 
@@ -44,7 +58,7 @@ export const ExercisePicker = ({ open, blocked, catalog, exercises, onAdd }: Pro
             className={styles.field}
             onSubmit={(event) => {
               event.preventDefault()
-              if (canCreate) add({ name: query })
+              if (canCreate) add({ name: query }, search.current)
             }}
           >
             <label htmlFor="exercise-name">Название упражнения</label>
@@ -68,7 +82,7 @@ export const ExercisePicker = ({ open, blocked, catalog, exercises, onAdd }: Pro
           {matches.length > 0 ? (
             <ul className={styles.catalog} aria-label="Совпадения в каталоге">
               {matches.map(({ id, name }) => (
-                <li className={styles.catalogItem} key={id}>
+                <li className={styles.catalogItem} key={id} tabIndex={-1}>
                   <span className={styles.exerciseName}>{name}</span>
                   {existing.has(id) ? (
                     <span className={styles.muted}>Уже добавлено</span>
@@ -77,7 +91,7 @@ export const ExercisePicker = ({ open, blocked, catalog, exercises, onAdd }: Pro
                       type="button"
                       aria-label={`Добавить «${name}»`}
                       disabled={blocked}
-                      onClick={() => add({ id })}
+                      onClick={(event) => add({ id }, event.currentTarget.closest('li'))}
                     >
                       Добавить
                     </button>

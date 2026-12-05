@@ -1,4 +1,4 @@
-import type { SubmitEvent } from 'react'
+import type { MouseEvent, SubmitEvent } from 'react'
 
 import { useId, useRef, useState } from 'react'
 
@@ -25,7 +25,7 @@ type Props = {
   readOnly: boolean
   dictation: TSetDictation
   submit: (action: TWorkoutDiaryAction) => void
-  onRemove: () => void
+  onRemove: (event: MouseEvent<HTMLButtonElement>) => void
 }
 
 const fields = ['weightKg', 'reps'] as const
@@ -96,7 +96,7 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
   return (
     <li className={styles.card} aria-labelledby={`${id}-name`}>
       <div className={styles.header}>
-        <h3 className={styles.name} id={`${id}-name`}>
+        <h3 className={styles.name} id={`${id}-name`} tabIndex={-1}>
           {name}
         </h3>
         <button type="button" aria-label={`Удалить «${name}»`} disabled={busy} onClick={onRemove}>
@@ -140,7 +140,7 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
             {error.message}
           </p>
         ) : null}
-        <button type="submit" disabled={busy}>
+        <button type="submit" className={styles.planSubmit} aria-disabled={busy}>
           Применить
         </button>
       </form>

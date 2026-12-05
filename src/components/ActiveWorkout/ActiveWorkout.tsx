@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import type { TWorkoutDiaryController } from '@/hooks/useWorkoutDiary'
 import type { TActiveWorkout } from '@/storage/diaryModel'
@@ -24,6 +24,7 @@ export const ActiveWorkout = ({ diary }: Props) => {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [finishAttempted, setFinishAttempted] = useState(false)
   const pickerToggle = useRef<HTMLButtonElement>(null)
+  const removalFocus = useRef<{ catalogId: string; target: HTMLElement | null }>(null)
   const deleteDialog = useRef<HTMLDialogElement>(null)
   const finishDialog = useRef<HTMLDialogElement>(null)
   const names = new Map(catalog.map(({ id, name }) => [id, name]))
@@ -35,6 +36,19 @@ export const ActiveWorkout = ({ diary }: Props) => {
     write.status === 'rejected' && write.action.type === 'finish-workout' ? write.message : finishAttempted && issue
   const finishWorkout = (confirmedSetIds: string[]) =>
     submit({ type: 'finish-workout', workoutId: workout.id, confirmedSetIds })
+
+  useLayoutEffect(() => {
+    const pending = removalFocus.current
+    if (!pending || workout.exercises.some(({ catalogId }) => catalogId === pending.catalogId)) return
+
+    removalFocus.current = null
+    const { target } = pending
+    if (!target || document.activeElement !== document.body) return
+
+    target.focus({ preventScroll: true })
+    const { top, bottom } = target.getBoundingClientRect()
+    if (top < 0 || bottom > window.innerHeight) target.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [workout.exercises])
 
   return (
     <div className={styles.workout}>
@@ -117,8 +131,11 @@ export const ActiveWorkout = ({ diary }: Props) => {
                 readOnly={editBlocked}
                 dictation={dictation}
                 submit={submit}
-                onRemove={() => {
-                  pickerToggle.current?.focus()
+                onRemove={(event) => {
+                  const card = event.currentTarget.closest('li')
+                  const target = card?.nextElementSibling?.querySelector('h3') ?? pickerToggle.current
+                  removalFocus.current = { catalogId: exercise.catalogId, target }
+                  card?.querySelector('h3')?.focus({ preventScroll: true })
                   submit({ type: 'remove-exercise', workoutId: workout.id, catalogId: exercise.catalogId })
                 }}
               />

@@ -36,7 +36,9 @@ export const App = () => {
 
     if (previousPath.current !== pathname) {
       previousPath.current = pathname
-      mainRef.current?.focus()
+      const enteringWorkout = pathname === '/workout'
+      if (enteringWorkout && window.scrollY !== 0) window.scrollTo({ top: 0, behavior: 'instant' })
+      mainRef.current?.focus({ preventScroll: enteringWorkout })
     }
   }, [pathname])
 

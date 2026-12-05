@@ -192,6 +192,7 @@ describe('Редактор подходов и заметок', () => {
     openWorkout()
     const card = await exercise()
     const plan = planForm(card)
+    const applyButton = plan.getByRole('button', { name: 'Применить' })
 
     change(plan, 'Количество', '3')
     apply(plan)
@@ -199,9 +200,13 @@ describe('Редактор подходов и заметок', () => {
     expect(card.getAllByRole('group')).toHaveLength(3)
 
     change(plan, 'Количество', '1')
+    applyButton.focus()
     apply(plan)
     await expectSaved()
-    expect(card.getAllByRole('group')).toHaveLength(1)
+    expect({ count: card.getAllByRole('group').length, focus: document.activeElement }).toStrictEqual({
+      count: 1,
+      focus: applyButton,
+    })
     expect(screen.queryByRole('dialog')).toBeNull()
 
     change(plan, 'Количество', '0')
