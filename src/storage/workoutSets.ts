@@ -1,6 +1,7 @@
 import type { TWorkoutSet } from './diaryModel'
 
 export type TSetField = 'weightKg' | 'reps'
+export type TSetValues = Record<TSetField, number>
 
 export type TSetPlan = Pick<TWorkoutSet, TSetField> & {
   count: number

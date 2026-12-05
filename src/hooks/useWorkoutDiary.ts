@@ -14,8 +14,10 @@ type TWriteState =
 
 const editKey = (action: TWorkoutEdit) => {
   const { type, workoutId } = action
+  if (type === 'append-note') return
   if (type === 'rename') return JSON.stringify([type, workoutId])
   if (type === 'edit-note') return JSON.stringify([type, workoutId, action.catalogId])
+  if (type === 'edit-set-values') return JSON.stringify([type, workoutId, action.catalogId, action.setId])
   return JSON.stringify([type, workoutId, action.catalogId, action.setId, action.field])
 }
 
@@ -125,7 +127,12 @@ export const useWorkoutDiary = () => {
     if (first && (!isWorkoutEdit(first) || !isWorkoutEdit(action))) return
 
     const last = pending.current.at(-1)
-    const replacesLast = last && isWorkoutEdit(last) && isWorkoutEdit(action) && editKey(last) === editKey(action)
+    const replacesLast =
+      action.type !== 'append-note' &&
+      last &&
+      isWorkoutEdit(last) &&
+      isWorkoutEdit(action) &&
+      editKey(last) === editKey(action)
     const queued = replacesLast ? pending.current.slice(0, -1) : pending.current
     updateQueue([...queued, action])
     void retryWrite()
