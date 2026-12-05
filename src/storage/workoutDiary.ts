@@ -181,7 +181,7 @@ const removeExercise = (workout: TActiveWorkout, catalogId: string): TActiveWork
   }
 }
 
-const withDatabase = async <T>(run: (database: Awaited<ReturnType<typeof openDiaryDatabase>>) => Promise<T>) => {
+export const withDatabase = async <T>(run: (database: Awaited<ReturnType<typeof openDiaryDatabase>>) => Promise<T>) => {
   const database = await openDiaryDatabase()
   try {
     return await run(database)
