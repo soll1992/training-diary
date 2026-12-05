@@ -28,7 +28,7 @@ type Props = {
 }
 
 const fields = ['weightKg', 'reps'] as const
-const setIconProps = {
+const iconProps = {
   width: 20,
   height: 20,
   viewBox: '0 0 24 24',
@@ -39,6 +39,13 @@ const setIconProps = {
   strokeLinejoin: 'round',
   'aria-hidden': true,
 } as const
+
+const microphoneIcon = (
+  <svg {...iconProps}>
+    <rect x="9" y="3" width="6" height="12" rx="3" />
+    <path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3" />
+  </svg>
+)
 
 type TSetRemoval = { setId: string; index: number }
 
@@ -127,7 +134,7 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
                 <div className={styles.setActions}>
                   <button
                     type="button"
-                    className={styles.setIconButton}
+                    className={styles.iconButton}
                     aria-label={`Выполнение подхода ${index + 1}`}
                     aria-pressed={set.completed}
                     aria-disabled={busy || (!set.completed && !canCompleteSet(set))}
@@ -141,14 +148,14 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
                       submit({ type: 'complete-set', ...target, setId: set.id, completed: !set.completed })
                     }}
                   >
-                    <svg {...setIconProps}>
+                    <svg {...iconProps}>
                       <circle cx="12" cy="12" r="9" />
                       {set.completed ? <path d="m8 12 3 3 5-6" /> : null}
                     </svg>
                   </button>
                   <button
                     type="button"
-                    className={styles.setIconButton}
+                    className={styles.iconButton}
                     aria-label={`Надиктовать подход ${index + 1}`}
                     disabled={readOnly || set.completed}
                     aria-expanded={activeDictation?.target.setId === set.id}
@@ -159,15 +166,12 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
                       else dictation.start({ catalogId, setId: set.id }, event.currentTarget)
                     }}
                   >
-                    <svg {...setIconProps}>
-                      <rect x="9" y="3" width="6" height="12" rx="3" />
-                      <path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3" />
-                    </svg>
+                    {microphoneIcon}
                   </button>
                   <button
                     type="button"
                     data-remove-set=""
-                    className={styles.setIconButton}
+                    className={styles.iconButton}
                     aria-label={`Удалить подход ${index + 1}`}
                     aria-disabled={busy}
                     title="Удалить подход"
@@ -183,7 +187,7 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
                       }
                     }}
                   >
-                    <svg {...setIconProps}>
+                    <svg {...iconProps}>
                       <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6" />
                     </svg>
                   </button>
@@ -231,16 +235,18 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
         />
         <button
           type="button"
-          className={styles.noteDictation}
+          className={styles.iconButton}
+          aria-label="Надиктовать заметку"
           disabled={readOnly}
           aria-expanded={noteDictation !== undefined}
           aria-controls={noteDictation ? noteDictationId : undefined}
+          title="Надиктовать заметку"
           onClick={(event) => {
             if (noteDictation) dictation.close()
             else dictation.start({ catalogId }, event.currentTarget)
           }}
         >
-          Надиктовать заметку
+          {microphoneIcon}
         </button>
       </div>
       {noteDictation ? (
