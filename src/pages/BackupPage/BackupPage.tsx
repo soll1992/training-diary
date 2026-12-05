@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import type { TWorkoutDiaryController } from '@/hooks/useWorkoutDiary'
 import type { TDiaryBackup } from '@/storage/diaryBackup'
 
+import { compactLargeExercisePhoto } from '@/components/ActiveWorkout/WorkoutExercise/ExercisePhoto'
 import { exportDiaryBackup, parseDiaryBackup } from '@/storage/diaryBackup'
 
 import styles from './BackupPage.module.scss'
@@ -35,7 +36,7 @@ export const BackupPage = ({ diary }: Props) => {
   const exportBackup = async () => {
     setStatus({ kind: 'busy', message: 'Готовим резервную копию…' })
     try {
-      downloadBackup(await exportDiaryBackup())
+      downloadBackup(await exportDiaryBackup(compactLargeExercisePhoto))
       setStatus({ kind: 'success', message: 'Копия готова. Проверьте загрузки браузера.' })
     } catch {
       setStatus({ kind: 'error', message: 'Не удалось экспортировать дневник. Попробуйте ещё раз.' })
@@ -75,7 +76,7 @@ export const BackupPage = ({ diary }: Props) => {
       <h1 id="page-title">Резервная копия</h1>
       <section aria-labelledby="backup-export-title">
         <h2 id="backup-export-title">Экспорт</h2>
-        <p>Скачайте JSON-файл с сохранёнными тренировками, каталогом и фотографиями.</p>
+        <p>Скачайте JSON-файл с тренировками, каталогом и фотографиями. Крупные фото уменьшаются при экспорте.</p>
         <button type="button" className={styles.button} disabled={unavailable} onClick={exportBackup}>
           Скачать резервную копию
         </button>

@@ -82,6 +82,20 @@ describe('Резервная копия дневника', () => {
     await expect(exportDiaryBackup()).resolves.toBe(saved)
   })
 
+  it('использует подготовленное фото только в экспортируемой копии', async () => {
+    const original = await parseDiaryBackup(JSON.stringify({ ...backup, photos: [] }))
+    original.photos.push({ catalogId: 'press', image: new Blob(['original'], { type: 'image/jpeg' }) })
+    await replaceDiaryWithBackup(original)
+    const before = await exportDiaryBackup()
+
+    const exported = await exportDiaryBackup(() => Promise.resolve(new Blob(['small'], { type: 'image/jpeg' })))
+    expect(JSON.parse(exported)).toStrictEqual({
+      ...backup,
+      photos: [{ catalogId: 'press', mimeType: 'image/jpeg', base64: btoa('small') }],
+    })
+    await expect(exportDiaryBackup()).resolves.toBe(before)
+  })
+
   it.each([
     { change: { schemaVersion: 2 }, error: 'Поддерживается только версия 1' },
     { change: { catalog: [...backup.catalog, ...backup.catalog] }, error: 'повторяющиеся идентификаторы' },

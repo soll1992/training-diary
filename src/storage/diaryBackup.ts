@@ -36,10 +36,13 @@ const encodePhoto = async ({ catalogId, image }: TExercisePhoto) => {
   return { catalogId, mimeType: jpegType, base64: btoa(binary) }
 }
 
-export const exportDiaryBackup = async () => {
+export const exportDiaryBackup = async (preparePhoto?: (image: Blob) => Promise<Blob>) => {
   const { catalog, photos, activeWorkout, history } = await readBackupSnapshot()
   const images = []
-  for (const photo of photos) images.push(await encodePhoto(photo))
+  for (const photo of photos) {
+    const image = preparePhoto ? await preparePhoto(photo.image) : photo.image
+    images.push(await encodePhoto({ catalogId: photo.catalogId, image }))
+  }
   return JSON.stringify({ schemaVersion: 1, catalog, photos: images, activeWorkout, history })
 }
 
