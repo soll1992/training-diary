@@ -48,3 +48,29 @@
   border-radius: 1rem;
   background: #fff;
 }
+
+.pwaNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block-start: 1rem;
+  padding: 0.75rem;
+  border: 1px solid #aebfb9;
+  border-radius: 0.5rem;
+  background: #fff;
+
+  p {
+    margin: 0;
+  }
+
+  button {
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #075647;
+    border-radius: 0.5rem;
+    background: #075647;
+    color: #fff;
+    font: inherit;
+  }
+}

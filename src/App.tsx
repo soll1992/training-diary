@@ -7,6 +7,7 @@ import { HomePage } from '@/pages/HomePage'
 import { WorkoutPage } from '@/pages/WorkoutPage'
 
 import styles from './App.module.scss'
+import { useDiaryPwa } from './hooks/useDiaryPwa'
 import { useWorkoutDiary } from './hooks/useWorkoutDiary'
 
 const appTitle = 'Дневник тренировок'
@@ -22,6 +23,12 @@ export const App = () => {
   const diary = useWorkoutDiary()
   const previousPath = useRef(pathname)
   const mainRef = useRef<HTMLElement>(null)
+  const { offlineReady, dismissOfflineReady, needRefresh, updateState, applyUpdate } = useDiaryPwa()
+  const canUpdate =
+    needRefresh &&
+    diary.load.status === 'ready' &&
+    !diary.hasPendingWrites &&
+    (pathname === '/' || matchPath('/history/*', pathname) !== null)
 
   useEffect(() => {
     const route = routes.find(({ path }) => matchPath(path === '/history' ? '/history/*' : path, pathname))
@@ -35,7 +42,7 @@ export const App = () => {
 
   return (
     <div className={styles.shell}>
-      <header>
+      <header inert={updateState === 'applying'}>
         <nav aria-label="Разделы дневника">
           <ul className={styles.navigation}>
             {routes.map(({ path, label }) => (
@@ -48,7 +55,29 @@ export const App = () => {
           </ul>
         </nav>
       </header>
-      <main className={styles.main} id="main" ref={mainRef} tabIndex={-1} aria-labelledby="page-title">
+      {canUpdate || offlineReady ? (
+        <div className={styles.pwaNotice}>
+          <output>{canUpdate ? 'Доступна новая версия дневника.' : 'Дневник готов к работе без интернета.'}</output>
+          {canUpdate ? (
+            <button type="button" disabled={updateState === 'applying'} onClick={applyUpdate}>
+              {updateState === 'applying' ? 'Обновляем…' : 'Обновить'}
+            </button>
+          ) : (
+            <button type="button" onClick={dismissOfflineReady}>
+              Понятно
+            </button>
+          )}
+          {canUpdate && updateState === 'error' ? <p role="alert">Не удалось обновить дневник.</p> : null}
+        </div>
+      ) : null}
+      <main
+        className={styles.main}
+        id="main"
+        ref={mainRef}
+        tabIndex={-1}
+        aria-labelledby="page-title"
+        inert={updateState === 'applying'}
+      >
         <Routes>
           <Route path="/" element={<HomePage diary={diary} />} />
           <Route path="/workout" element={<WorkoutPage diary={diary} />} />

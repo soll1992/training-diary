@@ -167,7 +167,17 @@ export const useWorkoutDiary = () => {
     replacingBackup.current = false
   }
 
-  return { load, write, retryLoad, retryWrite, submit, lastCompletedWorkoutId, backupRevision, restoreBackup }
+  return {
+    load,
+    write,
+    hasPendingWrites: queue.length > 0,
+    retryLoad,
+    retryWrite,
+    submit,
+    lastCompletedWorkoutId,
+    backupRevision,
+    restoreBackup,
+  }
 }
 
 export type TWorkoutDiaryController = ReturnType<typeof useWorkoutDiary>
