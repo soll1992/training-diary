@@ -44,8 +44,10 @@ const openWorkout = () => {
 
 const row = (index: number) =>
   within(screen.getByRole('group', { name: new RegExp(`^Подход ${index}(?: · выполнен)?$`, 'u') }))
-const complete = (index: number) => fireEvent.click(row(index).getByRole('button', { name: 'Отметить выполненным' }))
-const undo = (index: number) => fireEvent.click(row(index).getByRole('button', { name: 'Снять отметку' }))
+const complete = (index: number) =>
+  fireEvent.click(row(index).getByRole('button', { name: `Выполнение подхода ${index}`, pressed: false }))
+const undo = (index: number) =>
+  fireEvent.click(row(index).getByRole('button', { name: `Выполнение подхода ${index}`, pressed: true }))
 const expectSaved = () => waitFor(() => expect(screen.getByRole('status').textContent).toBe('Сохранено'))
 const expectTimer = (time: string) =>
   expect(screen.getByRole('timer', { name: 'Осталось отдыхать' }).textContent).toBe(time)
@@ -72,7 +74,10 @@ describe('Отметка подхода и отдых', () => {
     complete(1)
     await expectSaved()
     expectTimer('1:30')
-    expect(row(1).getByRole<HTMLInputElement>('textbox', { name: 'Вес, кг' }).readOnly).toBe(true)
+    expect([
+      row(1).getByRole<HTMLInputElement>('textbox', { name: 'Вес, кг' }).readOnly,
+      row(1).getByRole<HTMLButtonElement>('button', { name: 'Надиктовать подход 1' }).disabled,
+    ]).toStrictEqual([true, true])
 
     fireEvent.change(duration(), { target: { value: '45' } })
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить длительность' }))
@@ -86,7 +91,10 @@ describe('Отметка подхода и отдых', () => {
     undo(1)
     await expectSaved()
     expectTimer('0:45')
-    expect(row(1).getByRole<HTMLInputElement>('textbox', { name: 'Вес, кг' }).readOnly).toBe(false)
+    expect([
+      row(1).getByRole<HTMLInputElement>('textbox', { name: 'Вес, кг' }).readOnly,
+      row(1).getByRole<HTMLButtonElement>('button', { name: 'Надиктовать подход 1' }).disabled,
+    ]).toStrictEqual([false, false])
 
     vi.setSystemTime(start + 25_200)
     cleanup()
