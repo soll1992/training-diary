@@ -59,13 +59,38 @@ describe('Резервная копия дневника', () => {
     const original = await parseDiaryBackup(JSON.stringify(backup))
     await replaceDiaryWithBackup(original)
     const exported = await exportDiaryBackup()
-    expect(JSON.parse(exported)).toStrictEqual(backup)
+    expect(JSON.parse(exported)).toStrictEqual({ ...backup, schemaVersion: 2 })
 
     await replaceDiaryWithBackup(await parseDiaryBackup(JSON.stringify(emptyBackup)))
-    expect(JSON.parse(await exportDiaryBackup())).toStrictEqual(emptyBackup)
+    expect(JSON.parse(await exportDiaryBackup())).toStrictEqual({ ...emptyBackup, schemaVersion: 2 })
     await replaceDiaryWithBackup(await parseDiaryBackup(exported))
     await expect(exportDiaryBackup()).resolves.toBe(exported)
     expect(decode).toHaveBeenCalledTimes(2)
+  })
+
+  it('восстанавливает из v2 упражнения без подходов в активной тренировке и истории', async () => {
+    const emptyExercise = { ...exercise, sets: [] }
+    const hidden = { id: 'curl', name: 'Сгибание ног', hidden: true }
+    const versionTwo = {
+      ...backup,
+      schemaVersion: 2,
+      catalog: [hidden, ...backup.catalog],
+      photos: [],
+      activeWorkout: {
+        ...backup.activeWorkout,
+        exercises: [emptyExercise],
+        rest: { durationSeconds: 120, current: null },
+      },
+      history: backup.history.map((workout) => ({
+        ...workout,
+        exercises: [...workout.exercises, { catalogId: hidden.id, name: hidden.name, note: 'Заметка', sets: [] }],
+      })),
+    }
+    await replaceDiaryWithBackup(await parseDiaryBackup(JSON.stringify(versionTwo)))
+    expect(JSON.parse(await exportDiaryBackup())).toStrictEqual(versionTwo)
+    await expect(parseDiaryBackup(JSON.stringify({ ...versionTwo, schemaVersion: 1 }))).rejects.toThrow(
+      'некорректные данные',
+    )
   })
 
   it('откатывает замену всех хранилищ при ошибке записи истории', async () => {
@@ -91,13 +116,18 @@ describe('Резервная копия дневника', () => {
     const exported = await exportDiaryBackup(() => Promise.resolve(new Blob(['small'], { type: 'image/jpeg' })))
     expect(JSON.parse(exported)).toStrictEqual({
       ...backup,
+      schemaVersion: 2,
       photos: [{ catalogId: 'press', mimeType: 'image/jpeg', base64: btoa('small') }],
     })
     await expect(exportDiaryBackup()).resolves.toBe(before)
   })
 
   it.each([
-    { change: { schemaVersion: 2 }, error: 'Поддерживается только версия 1' },
+    { change: { schemaVersion: 3 }, error: 'Поддерживаются версии 1 и 2' },
+    {
+      change: { schemaVersion: 2, catalog: [{ ...backup.catalog[0], hidden: 'true' }] },
+      error: 'некорректные данные',
+    },
     { change: { catalog: [...backup.catalog, ...backup.catalog] }, error: 'повторяющиеся идентификаторы' },
     { change: { catalog: [] }, error: 'неизвестные ссылки' },
     { change: { photos: [{ ...backup.photos[0], base64: btoa('not JPEG') }] }, error: 'повреждённое фото' },

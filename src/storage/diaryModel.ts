@@ -1,6 +1,7 @@
 export type TCatalogExercise = {
   id: string
   name: string
+  hidden?: boolean
 }
 
 export type TExercisePhoto = {

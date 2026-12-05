@@ -65,6 +65,9 @@ export const ActiveWorkout = ({ diary }: Props) => {
         />
         <div className={styles.feedback}>
           <output>{write.status === 'saved' ? 'Сохранено' : null}</output>
+          {write.status === 'rejected' && (write.action.type === 'add-set' || write.action.type === 'remove-set') ? (
+            <span role="alert">{write.message}</span>
+          ) : null}
           {write.status === 'saving' ? <span>Сохраняем…</span> : null}
           {write.status === 'error' ? (
             <>

@@ -1,19 +1,18 @@
-import type { MouseEvent, SubmitEvent } from 'react'
+import type { MouseEvent } from 'react'
 
-import { useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 
 import type { TWorkoutExercise } from '@/storage/diaryModel'
 import type { TWorkoutDiaryAction } from '@/storage/workoutDiary'
-import type { TSetField, TSetPlan, TSetValues } from '@/storage/workoutSets'
+import type { TSetValues } from '@/storage/workoutSets'
 
-import { canCompleteSet, filledSetsToRemove, maxSetCount, minimumSetCount, parseSetValue } from '@/storage/workoutSets'
+import { canCompleteSet, maxSetCount, needsSetRemovalConfirmation } from '@/storage/workoutSets'
 
 import type { TSetDictation } from '../useSetDictation'
 
 import { ExercisePhoto } from './ExercisePhoto'
 import { NoteDictation } from './NoteDictation'
 import { SetDictation } from './SetDictation'
-import { setFields } from './setFields'
 import { SetValueInput } from './SetValueInput'
 import styles from './WorkoutExercise.module.scss'
 
@@ -29,36 +28,46 @@ type Props = {
 }
 
 const fields = ['weightKg', 'reps'] as const
-const bulkFields = ['count', ...fields] as const
-type TBulkField = (typeof bulkFields)[number]
-type TBulkDraft = { count?: string } & Record<TSetField, string>
-type TBulkError = { field: TBulkField; message: string }
+type TSetRemoval = { setId: string; index: number }
 
-const parsePlan = (draft: TBulkDraft, currentCount: number, minimum: number) => {
-  const count = parseSetValue('reps', draft.count ?? String(currentCount))
-  if (count === null || count === undefined || count < minimum || count > maxSetCount) {
-    return { error: { field: 'count', message: `Введите количество от ${minimum} до ${maxSetCount}.` } } as const
-  }
-  const weightKg = parseSetValue('weightKg', draft.weightKg)
-  if (weightKg === undefined) return { error: { field: 'weightKg', message: setFields.weightKg.error } } as const
-  const reps = parseSetValue('reps', draft.reps)
-  if (reps === undefined) return { error: { field: 'reps', message: setFields.reps.error } } as const
-  return { plan: { count, weightKg, reps } }
+const keepSetActionVisible = (button: HTMLElement) => {
+  const { top, bottom } = button.getBoundingClientRect()
+  if (top < 0 || bottom > window.innerHeight) button.scrollIntoView({ block: 'nearest', behavior: 'instant' })
 }
 
 export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dictation, submit, onRemove }: Props) => {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
-  const [draft, setDraft] = useState<TBulkDraft>({ weightKg: '', reps: '' })
-  const [error, setError] = useState<TBulkError>()
-  const [confirmation, setConfirmation] = useState<TSetPlan>()
+  const setList = useRef<HTMLOListElement>(null)
+  const addSetButton = useRef<HTMLButtonElement>(null)
+  const removalFocus = useRef<TSetRemoval>(null)
+  const [confirmation, setConfirmation] = useState<TSetRemoval>()
   const [dictationRevisions, setDictationRevisions] = useState<Record<string, number>>({})
   const { catalogId, note, sets } = exercise
+  const limitReached = sets.length >= maxSetCount
   const target = { workoutId, catalogId }
   const dictationFormId = `${id}-dictation`
   const noteDictationId = `${id}-note-dictation`
   const activeDictation = dictation.state?.target.catalogId === catalogId ? dictation.state : undefined
   const noteDictation = activeDictation?.target.setId === undefined ? activeDictation : undefined
+
+  useLayoutEffect(() => {
+    const addButton = addSetButton.current
+    if (addButton && document.activeElement === addButton) keepSetActionVisible(addButton)
+
+    const pending = removalFocus.current
+    if (!pending || sets.some(({ id: setId }) => setId === pending.setId)) return
+
+    removalFocus.current = null
+    if (document.activeElement !== document.body) return
+
+    const buttons = setList.current?.querySelectorAll<HTMLButtonElement>('[data-remove-set]')
+    const button = buttons?.[Math.min(pending.index, sets.length - 1)] ?? addButton
+    if (!button) return
+
+    button.focus({ preventScroll: true })
+    keepSetActionVisible(button)
+  }, [sets])
 
   const applyDictation = (setId: string, values: TSetValues) => {
     submit({ type: 'edit-set-values', ...target, setId, values })
@@ -66,31 +75,9 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
     dictation.close()
   }
 
-  const apply = (plan: TSetPlan) => {
-    submit({ type: 'apply-set-plan', ...target, plan })
-    setDraft({ count: String(plan.count), weightKg: '', reps: '' })
-  }
-
-  const handlePlan = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (busy) return
-
-    const result = parsePlan(draft, sets.length, minimumSetCount(sets))
-    if (result.error) {
-      setError(result.error)
-      const input = event.currentTarget.elements.namedItem(result.error.field)
-      if (input instanceof HTMLInputElement) input.focus()
-      return
-    }
-
-    const confirmedSetIds = filledSetsToRemove(sets, result.plan.count).map(({ id: setId }) => setId)
-    const plan = { ...result.plan, confirmedSetIds }
-    if (confirmedSetIds.length > 0) {
-      setConfirmation(plan)
-      dialog.current?.showModal()
-      return
-    }
-    apply(plan)
+  const removeSet = (removal: TSetRemoval, confirmed: boolean) => {
+    removalFocus.current = removal
+    submit({ type: 'remove-set', ...target, setId: removal.setId, confirmed })
   }
 
   return (
@@ -104,48 +91,8 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
         </button>
       </div>
       <ExercisePhoto catalogId={catalogId} name={name} />
-      <form className={styles.plan} aria-labelledby={`${id}-plan`} onSubmit={handlePlan}>
-        <h4 id={`${id}-plan`} className={styles.heading}>
-          Общие параметры
-        </h4>
-        <p className={styles.hint}>Пустые поля веса и повторов сохраняют значения в строках.</p>
-        <div className={styles.planFields}>
-          {bulkFields.map((field) => {
-            const config =
-              field === 'count' ? ({ label: 'Количество', inputMode: 'numeric' } as const) : setFields[field]
-            const invalid = error?.field === field
-            return (
-              <div className={styles.field} key={field}>
-                <label htmlFor={`${id}-${field}`}>{config.label}</label>
-                <input
-                  type="text"
-                  id={`${id}-${field}`}
-                  name={field}
-                  inputMode={config.inputMode}
-                  value={draft[field] ?? String(sets.length)}
-                  readOnly={busy}
-                  aria-invalid={invalid}
-                  aria-describedby={invalid ? `${id}-plan-error` : undefined}
-                  onChange={(event) => {
-                    setDraft({ ...draft, [field]: event.currentTarget.value })
-                    if (invalid) setError(undefined)
-                  }}
-                />
-              </div>
-            )
-          })}
-        </div>
-        {error ? (
-          <p className={styles.error} id={`${id}-plan-error`} role="alert">
-            {error.message}
-          </p>
-        ) : null}
-        <button type="submit" className={styles.planSubmit} aria-disabled={busy}>
-          Применить
-        </button>
-      </form>
-      <p className={styles.hint}>Для отметки укажите вес и повторы.</p>
-      <ol className={styles.sets} aria-label="Подходы">
+      {sets.length > 0 ? <p className={styles.hint}>Для отметки укажите вес и повторы.</p> : null}
+      <ol className={styles.sets} ref={setList} aria-label="Подходы">
         {sets.map((set, index) => (
           <li key={set.id}>
             <form onSubmit={(event) => event.preventDefault()}>
@@ -191,6 +138,26 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
                     Микрофон
                   </button>
                 )}
+                <button
+                  type="button"
+                  data-remove-set=""
+                  className={styles.setAction}
+                  aria-label={`Удалить подход ${index + 1}`}
+                  aria-disabled={busy}
+                  onClick={(event) => {
+                    if (busy) return
+                    event.currentTarget.focus({ preventScroll: true })
+                    const removal = { setId: set.id, index }
+                    if (needsSetRemovalConfirmation(set)) {
+                      setConfirmation(removal)
+                      dialog.current?.showModal()
+                    } else {
+                      removeSet(removal, false)
+                    }
+                  }}
+                >
+                  Удалить подход
+                </button>
               </fieldset>
             </form>
             {!set.completed && activeDictation?.target.setId === set.id ? (
@@ -208,6 +175,21 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
           </li>
         ))}
       </ol>
+      <button
+        type="button"
+        ref={addSetButton}
+        className={styles.setAction}
+        aria-disabled={busy || limitReached}
+        aria-describedby={limitReached ? `${id}-set-limit` : undefined}
+        onClick={(event) => {
+          if (busy || limitReached) return
+          event.currentTarget.focus({ preventScroll: true })
+          submit({ type: 'add-set', ...target })
+        }}
+      >
+        Добавить подход
+      </button>
+      {limitReached ? <p id={`${id}-set-limit`}>Максимум {maxSetCount} подходов.</p> : null}
       <div className={styles.field}>
         <label htmlFor={`${id}-note`}>Заметка</label>
         <textarea
@@ -252,17 +234,19 @@ export const WorkoutExercise = ({ exercise, name, workoutId, busy, readOnly, dic
         aria-describedby={`${id}-remove-description`}
         onClose={() => setConfirmation(undefined)}
       >
-        <h1 id={`${id}-remove-title`}>Удалить заполненные подходы?</h1>
-        <p id={`${id}-remove-description`}>Будут удалены заполненные строки: {confirmation?.confirmedSetIds.length}.</p>
+        <h2 id={`${id}-remove-title`}>Удалить подход?</h2>
+        <p id={`${id}-remove-description`}>
+          {confirmation ? `Подход ${confirmation.index + 1} в упражнении «${name}» будет удалён.` : null}
+        </p>
         <form method="dialog" className={styles.dialogActions}>
           <button type="submit">Отмена</button>
           <button
             type="button"
             className={styles.confirm}
             onClick={() => {
-              if (!confirmation) return
-              apply(confirmation)
+              if (!confirmation || busy) return
               dialog.current?.close()
+              removeSet(confirmation, true)
             }}
           >
             Подтвердить удаление

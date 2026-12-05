@@ -25,11 +25,14 @@ const uniqueIds = (ids: string[]) => {
   return unique
 }
 
-const parseCatalogExercise = (value: unknown) => {
+const parseCatalogExercise = (value: unknown, supportsHidden: boolean) => {
   if (!isRecord(value) || !isId(value.id) || typeof value.name !== 'string' || !value.name.trim()) {
     return invalidStructure()
   }
-  return { id: value.id, name: value.name }
+  const { id, name, hidden } = value
+  if (!supportsHidden || hidden === undefined) return { id, name }
+  if (typeof hidden !== 'boolean') return invalidStructure()
+  return { id, name, hidden }
 }
 
 const parseSet = (value: unknown): TWorkoutSet => {
@@ -45,10 +48,10 @@ const parseSet = (value: unknown): TWorkoutSet => {
   return set
 }
 
-const parseExercise = (value: unknown): TWorkoutExercise => {
+const parseExercise = (value: unknown, allowEmptySets: boolean): TWorkoutExercise => {
   if (!isRecord(value) || !isId(value.catalogId) || typeof value.note !== 'string') return invalidStructure()
   const sets = parseList(value.sets, parseSet)
-  if (sets.length === 0 || sets.length > maxSetCount) return invalidStructure()
+  if ((!allowEmptySets && sets.length === 0) || sets.length > maxSetCount) return invalidStructure()
   return { catalogId: value.catalogId, note: value.note, sets }
 }
 
@@ -80,23 +83,23 @@ const parseRest = (value: unknown, exercises: TWorkoutExercise[]): TWorkoutRest 
   return { durationSeconds, current: { setId, endsAt } }
 }
 
-const parseActiveWorkout = (value: unknown): TActiveWorkout | null => {
+const parseActiveWorkout = (value: unknown, allowEmptySets: boolean): TActiveWorkout | null => {
   if (value === null) return null
   if (!isRecord(value)) return invalidStructure()
   const workout = parseWorkout(value)
-  const exercises = parseList(value.exercises, parseExercise)
+  const exercises = parseList(value.exercises, (exercise) => parseExercise(exercise, allowEmptySets))
   return { ...workout, exercises, rest: parseRest(value.rest, exercises) }
 }
 
-const parseCompletedExercise = (value: unknown) => {
+const parseCompletedExercise = (value: unknown, allowEmptySets: boolean) => {
   if (!isRecord(value) || typeof value.name !== 'string' || !value.name.trim()) return invalidStructure()
-  return { ...parseExercise(value), name: value.name }
+  return { ...parseExercise(value, allowEmptySets), name: value.name }
 }
 
-const parseCompletedWorkout = (value: unknown): TCompletedWorkout => {
+const parseCompletedWorkout = (value: unknown, allowEmptySets: boolean): TCompletedWorkout => {
   if (!isRecord(value) || !isDate(value.completedAt)) return invalidStructure()
   const workout = parseWorkout(value)
-  const exercises = parseList(value.exercises, parseCompletedExercise)
+  const exercises = parseList(value.exercises, (exercise) => parseCompletedExercise(exercise, allowEmptySets))
   if (!workout.name.trim() || !exercises.some(({ sets }) => sets.some(({ completed }) => completed))) {
     return invalidStructure()
   }
@@ -117,12 +120,14 @@ const parsePhoto = (value: unknown) => {
 
 export const validateBackup = (value: unknown) => {
   if (!isRecord(value)) return invalidStructure()
-  if (value.schemaVersion !== 1) throw new Error('Поддерживается только версия 1 резервной копии.')
+  const { schemaVersion } = value
+  if (schemaVersion !== 1 && schemaVersion !== 2) throw new Error('Поддерживаются версии 1 и 2 резервной копии.')
 
-  const catalog = parseList(value.catalog, parseCatalogExercise)
+  const versionTwo = schemaVersion === 2
+  const catalog = parseList(value.catalog, (exercise) => parseCatalogExercise(exercise, versionTwo))
   const photos = parseList(value.photos, parsePhoto)
-  const activeWorkout = parseActiveWorkout(value.activeWorkout)
-  const history = parseList(value.history, parseCompletedWorkout)
+  const activeWorkout = parseActiveWorkout(value.activeWorkout, versionTwo)
+  const history = parseList(value.history, (workout) => parseCompletedWorkout(workout, versionTwo))
   const catalogIds = uniqueIds(catalog.map(({ id }) => id))
   const photoIds = uniqueIds(photos.map(({ catalogId }) => catalogId))
   const workouts = activeWorkout ? [activeWorkout, ...history] : history

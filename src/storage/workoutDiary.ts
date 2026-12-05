@@ -1,13 +1,21 @@
 import type { TActiveWorkout, TCatalogExercise, TCompletedWorkout, TWorkoutExercise, TWorkoutSet } from './diaryModel'
-import type { TSetField, TSetPlan, TSetValues } from './workoutSets'
+import type { TSetField, TSetValues } from './workoutSets'
 
 import { openDiaryDatabase } from './diaryDatabase'
 import { createActiveWorkout } from './diaryModel'
-import { applySetPlan, canCompleteSet, createWorkoutSet, isValidSetValue } from './workoutSets'
+import {
+  canCompleteSet,
+  createWorkoutSet,
+  isFilledSet,
+  isValidSetValue,
+  maxSetCount,
+  needsSetRemovalConfirmation,
+} from './workoutSets'
 
 type TExerciseSelection = { id: string } | { name: string }
 type TExerciseTarget = { workoutId: string; catalogId: string }
 type TSetCompletion = { type: 'complete-set'; setId: string; completed: boolean } & TExerciseTarget
+type TSetChange = ({ type: 'add-set' } | { type: 'remove-set'; setId: string; confirmed: boolean }) & TExerciseTarget
 type TFinishWorkout = { type: 'finish-workout'; workoutId: string; confirmedSetIds: string[] }
 
 export type TWorkoutEdit =
@@ -23,7 +31,7 @@ export type TWorkoutDiaryAction =
   | TWorkoutEdit
   | TSetCompletion
   | { type: 'set-rest-duration'; workoutId: string; durationSeconds: number }
-  | ({ type: 'apply-set-plan'; plan: TSetPlan } & TExerciseTarget)
+  | TSetChange
   | { type: 'add-exercise'; workoutId: string; exercise: TExerciseSelection }
   | { type: 'remove-exercise'; workoutId: string; catalogId: string }
   | { type: 'remove-workout'; workoutId: string }
@@ -49,12 +57,12 @@ const startExercise = (catalogId: string, history: TCompletedWorkout[]): TWorkou
     ?.exercises.find((exercise) => exercise.catalogId === catalogId)
   const copied = previous?.sets.filter(({ completed }) => completed).map((set) => copySetValues(set))
 
-  return { catalogId, note: '', sets: copied?.length ? copied : [createWorkoutSet()] }
+  return { catalogId, note: '', sets: copied?.length ? copied : Array.from({ length: 3 }, createWorkoutSet) }
 }
 
 export const getWorkoutCompletion = (workout: TActiveWorkout) => {
   const sets = workout.exercises.flatMap((exercise) => exercise.sets)
-  const incompleteSetIds = sets.filter(({ completed }) => !completed).map(({ id }) => id)
+  const incompleteSetIds = sets.filter((set) => !set.completed && isFilledSet(set)).map(({ id }) => id)
   if (!workout.name.trim()) return { issue: 'Введите название тренировки', incompleteSetIds }
   if (!sets.some(({ completed }) => completed)) {
     return { issue: 'Отметьте хотя бы один выполненный подход', incompleteSetIds }
@@ -72,6 +80,7 @@ const snapshotWorkout = (workout: TActiveWorkout, catalog: TCatalogExercise[]): 
     exercises: workout.exercises.map((exercise) => ({
       ...exercise,
       name: names.get(exercise.catalogId) ?? 'Упражнение без названия',
+      sets: exercise.sets.filter(isFilledSet),
     })),
   }
 }
@@ -91,6 +100,33 @@ const updateExercise = (
   ...workout,
   exercises: workout.exercises.map((exercise) => (exercise.catalogId === catalogId ? update(exercise) : exercise)),
 })
+
+const changeWorkoutSets = (workout: TActiveWorkout, action: TSetChange) => {
+  const { catalogId } = action
+  const exercise = workout.exercises.find((entry) => entry.catalogId === catalogId)
+  if (!exercise) return { workout, writeIssue: 'Упражнение уже удалено.' }
+
+  const { sets } = exercise
+  if (action.type === 'add-set') {
+    if (sets.length >= maxSetCount) return { workout, writeIssue: `Максимум ${maxSetCount} подходов.` }
+    return {
+      workout: updateExercise(workout, catalogId, (entry) => ({ ...entry, sets: [...sets, createWorkoutSet()] })),
+    }
+  }
+
+  const set = sets.find(({ id }) => id === action.setId)
+  if (!set) return { workout }
+  if (!action.confirmed && needsSetRemovalConfirmation(set)) {
+    return { workout, writeIssue: 'Подтвердите удаление заполненного подхода.' }
+  }
+
+  const { rest } = workout
+  const updatedRest = rest.current?.setId === action.setId ? { ...rest, current: null } : rest
+  const updatedSets = sets.filter(({ id }) => id !== action.setId)
+  return {
+    workout: updateExercise({ ...workout, rest: updatedRest }, catalogId, (entry) => ({ ...entry, sets: updatedSets })),
+  }
+}
 
 const changeSetCompletion = (workout: TActiveWorkout, { catalogId, setId, completed }: TSetCompletion) => {
   const set = workout.exercises
@@ -307,13 +343,10 @@ export const writeWorkoutDiary = (action: TWorkoutDiaryAction): Promise<TWorkout
         return { workout: updated, catalog: exercises }
       }
 
-      if (action.type === 'apply-set-plan') {
-        const updated = updateExercise(workout, action.catalogId, (exercise) => ({
-          ...exercise,
-          sets: applySetPlan(exercise.sets, action.plan),
-        }))
-        await activeWorkout.save(updated)
-        return { workout: updated, catalog: exercises }
+      if (action.type === 'add-set' || action.type === 'remove-set') {
+        const result = changeWorkoutSets(workout, action)
+        if (result.workout !== workout) await activeWorkout.save(result.workout)
+        return { ...result, catalog: exercises }
       }
 
       if (action.type === 'remove-exercise') {

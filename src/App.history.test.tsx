@@ -21,7 +21,7 @@ const secondNote = 'Последний подход тяжёлый'
 
 const pressSets = [
   { id: 'press-1', weightKg: 0, reps: 10, completed: true },
-  { id: 'press-2', weightKg: 40, reps: 10, completed: false },
+  { id: 'press-2', weightKg: 40, reps: null, completed: false },
   { id: 'press-3', weightKg: 42.5, reps: 8, completed: true },
 ]
 const press = { catalogId: exercise.id, note: firstNote, sets: pressSets }
@@ -107,7 +107,7 @@ describe('Завершение тренировки и история', () => {
     await expect(readWorkoutHistory()).resolves.toStrictEqual([])
   })
 
-  it('сохраняет обе заметки и все подходы после подтверждения частичного завершения', async () => {
+  it('сохраняет заметки и непустые подходы после подтверждения частичного завершения', async () => {
     await seedWorkout()
     openApp()
     await screen.findByRole('heading', { name: exercise.name })
@@ -125,12 +125,13 @@ describe('Завершение тренировки и история', () => {
     curlRecord.getByText(secondNote)
     expect(pressRecord.getAllByRole('listitem').map((item) => item.textContent.replaceAll(/\s/gu, ''))).toStrictEqual([
       'Вес0кгПовторы10Выполнен',
-      'Вес40кгПовторы10Невыполнен',
+      'Вес40кгПовторы—Невыполнен',
       'Вес42,5кгПовторы8Выполнен',
     ])
-    curlRecord.getByText('Вес —')
-    curlRecord.getByText('Повторы —')
-    expect(globalThis.location.hash).toBe(`#/history/${workout.id}`)
+    expect({ curlSets: curlRecord.queryAllByRole('listitem'), hash: globalThis.location.hash }).toStrictEqual({
+      curlSets: [],
+      hash: `#/history/${workout.id}`,
+    })
 
     fireEvent.click(screen.getByRole('link', { name: 'К списку тренировок' }))
     const entry = await screen.findByRole('link', { name: /^Ноги/u })
@@ -143,7 +144,7 @@ describe('Завершение тренировки и история', () => {
   })
 
   it('при сбое удаления активной записи откатывает историю и даёт повторить завершение', async () => {
-    await seedWorkout({ ...workout, exercises: [{ ...press, sets: pressSets.slice(0, 1) }] })
+    await seedWorkout({ ...workout, exercises: [{ ...press, sets: pressSets.slice(0, 1) }, curl] })
     openApp()
     await screen.findByRole('heading', { name: exercise.name })
 
