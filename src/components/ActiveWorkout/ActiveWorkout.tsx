@@ -17,6 +17,9 @@ export type TActiveWorkoutDiary = TWorkoutDiaryController & {
 
 type Props = { diary: TActiveWorkoutDiary }
 
+const isSavingCompletion = (write: TWorkoutDiaryController['write']) =>
+  write.status === 'saving' && write.action === 'complete-set'
+
 export const ActiveWorkout = ({ diary }: Props) => {
   const { write, retryWrite, submit } = diary
   const { workout, catalog } = diary.load.data
@@ -51,7 +54,7 @@ export const ActiveWorkout = ({ diary }: Props) => {
   }, [workout.exercises])
 
   return (
-    <div className={styles.workout}>
+    <div className={styles.workout} data-saving-completion={isSavingCompletion(write)}>
       <div className={styles.field}>
         <label htmlFor="workout-name">Название тренировки</label>
         <input
