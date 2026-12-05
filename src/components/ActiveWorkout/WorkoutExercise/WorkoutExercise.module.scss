@@ -67,8 +67,9 @@
   gap: 0.25rem;
 }
 
-.setActions .setIconButton {
+.card .iconButton {
   display: grid;
+  justify-self: start;
   place-items: center;
   min-inline-size: 2.75rem;
   padding: 0;
@@ -83,14 +84,10 @@
 }
 
 .setAction[aria-disabled='true'],
-.setIconButton[aria-disabled='true'] {
+.iconButton[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
   transition: var(--disabled-opacity-transition, none);
-}
-
-.noteDictation {
-  justify-self: start;
 }
 
 .sets {

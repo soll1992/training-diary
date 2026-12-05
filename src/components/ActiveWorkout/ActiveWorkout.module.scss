@@ -3,7 +3,7 @@
   gap: 1.5rem;
   margin-block-start: 1.5rem;
 
-  &[data-saving-completion='true'] {
+  &[data-saving='true'] {
     --disabled-opacity-transition: opacity 120ms ease-out 200ms;
   }
 
