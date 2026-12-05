@@ -64,6 +64,7 @@ const writeActiveWorkout = (tx: TWriteTransaction) => {
 
   return {
     get,
+    clear: () => store.clear(),
     create: async (workout?: TActiveWorkout): Promise<TCreateActiveWorkoutResult> => {
       const existing = await get()
       if (existing) {

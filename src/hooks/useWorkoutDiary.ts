@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
+import type { TDiaryBackup } from '@/storage/diaryBackup'
 import type { TWorkoutDiaryAction, TWorkoutEdit } from '@/storage/workoutDiary'
 
+import { replaceDiaryWithBackup } from '@/storage/diaryBackup'
 import { applyWorkoutEdit, isWorkoutEdit, readWorkoutDiary, writeWorkoutDiary } from '@/storage/workoutDiary'
 
 type TWorkoutDiary = Awaited<ReturnType<typeof readWorkoutDiary>>
@@ -30,9 +32,11 @@ export const useWorkoutDiary = () => {
   const [stored, setStored] = useState<TLoadState>({ status: 'loading' })
   const [write, setWrite] = useState<TWriteState>({ status: 'idle' })
   const [lastCompletedWorkoutId, setLastCompletedWorkoutId] = useState<string>()
+  const [backupRevision, setBackupRevision] = useState(0)
   const [queue, setQueue] = useState<TWorkoutDiaryAction[]>([])
   const pending = useRef<TWorkoutDiaryAction[]>([])
   const writing = useRef(false)
+  const replacingBackup = useRef(false)
   const { pathname } = useLocation()
   const visiblePath = useRef(pathname)
   const navigate = useNavigate()
@@ -70,6 +74,7 @@ export const useWorkoutDiary = () => {
   }, [])
 
   const retryLoad = () => {
+    if (replacingBackup.current) return
     setStored({ status: 'loading' })
     void loadDiary(setStored)
   }
@@ -88,7 +93,7 @@ export const useWorkoutDiary = () => {
   }
 
   const retryWrite = async () => {
-    if (writing.current || pending.current.length === 0) return
+    if (replacingBackup.current || writing.current || pending.current.length === 0) return
     writing.current = true
 
     try {
@@ -123,6 +128,7 @@ export const useWorkoutDiary = () => {
   }
 
   const submit = (action: TWorkoutDiaryAction) => {
+    if (replacingBackup.current) return
     const [first] = pending.current
     if (first && (!isWorkoutEdit(first) || !isWorkoutEdit(action))) return
 
@@ -138,7 +144,30 @@ export const useWorkoutDiary = () => {
     void retryWrite()
   }
 
-  return { load, write, retryLoad, retryWrite, submit, lastCompletedWorkoutId }
+  const restoreBackup = async (backup: TDiaryBackup) => {
+    if (replacingBackup.current || writing.current || stored.status === 'loading') {
+      throw new Error('Дождитесь загрузки и сохранения дневника.')
+    }
+    replacingBackup.current = true
+    setStored({ status: 'loading' })
+
+    try {
+      await replaceDiaryWithBackup(backup)
+    } catch (error) {
+      setStored(stored)
+      replacingBackup.current = false
+      throw error
+    }
+
+    updateQueue([])
+    setWrite({ status: 'idle' })
+    setStored({ status: 'ready', data: { workout: backup.activeWorkout ?? undefined, catalog: backup.catalog } })
+    setLastCompletedWorkoutId(undefined)
+    setBackupRevision((revision) => revision + 1)
+    replacingBackup.current = false
+  }
+
+  return { load, write, retryLoad, retryWrite, submit, lastCompletedWorkoutId, backupRevision, restoreBackup }
 }
 
 export type TWorkoutDiaryController = ReturnType<typeof useWorkoutDiary>
