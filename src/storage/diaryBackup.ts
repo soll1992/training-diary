@@ -43,7 +43,7 @@ export const exportDiaryBackup = async (preparePhoto?: (image: Blob) => Promise<
     const image = preparePhoto ? await preparePhoto(photo.image) : photo.image
     images.push(await encodePhoto({ catalogId: photo.catalogId, image }))
   }
-  return JSON.stringify({ schemaVersion: 1, catalog, photos: images, activeWorkout, history })
+  return JSON.stringify({ schemaVersion: 2, catalog, photos: images, activeWorkout, history })
 }
 
 const decodePhoto = async ({ catalogId, base64 }: { catalogId: string; base64: string }): Promise<TExercisePhoto> => {

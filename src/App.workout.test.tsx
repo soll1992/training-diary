@@ -54,7 +54,9 @@ describe('Активная тренировка', () => {
     await screen.findByRole('heading', { name: 'Жим ногами' })
     await expectSaved()
     const { workout } = await readWorkoutDiary()
-    expect(workout?.exercises[0]?.sets).toMatchObject([{ weightKg: null, reps: null, completed: false }])
+    expect(workout?.exercises[0]?.sets).toMatchObject(
+      Array.from({ length: 3 }, () => ({ weightKg: null, reps: null, completed: false })),
+    )
 
     cleanup()
     openApp()

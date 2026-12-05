@@ -37,15 +37,15 @@ const seedWorkout = async (names: string[]) => {
 }
 
 const exercise = async (name = firstName) => within(await screen.findByRole('listitem', { name }))
-const planForm = (card: Awaited<ReturnType<typeof exercise>>) =>
-  within(card.getByRole('form', { name: 'Общие параметры' }))
 const setRow = (card: Awaited<ReturnType<typeof exercise>>, index: number) =>
   within(card.getByRole('group', { name: new RegExp(`^Подход ${index}(?: · выполнен)?$`, 'u') }))
+const removeButton = (card: TScope, index: number) =>
+  setRow(card, index).getByRole('button', { name: `Удалить подход ${index}` })
+const removalDialog = () => within(screen.getByRole('dialog', { name: 'Удалить подход?' }))
 const input = (scope: TScope, name: string) =>
   scope.getByRole<HTMLInputElement | HTMLTextAreaElement>('textbox', { name })
 const change = (scope: TScope, name: string, value: string) =>
   fireEvent.change(input(scope, name), { target: { value } })
-const apply = (scope: TScope) => fireEvent.click(scope.getByRole('button', { name: 'Применить' }))
 const expectSaved = () => waitFor(() => expect(screen.getByRole('status').textContent).toBe('Сохранено'))
 
 class MockSpeechRecognition extends EventTarget {
@@ -111,18 +111,19 @@ describe('Редактор подходов и заметок', () => {
     await deleteDB('training-diary')
   })
 
-  it('применяет общие значения и восстанавливает отдельную правку и две заметки при повторном входе', async () => {
+  it('добавляет четвёртый пустой подход в конец и восстанавливает правку и заметки при повторном входе', async () => {
     await seedWorkout([firstName, secondName])
     openWorkout()
     const first = await exercise()
     const second = await exercise(secondName)
-    const plan = planForm(first)
-
-    change(plan, 'Количество', '3')
-    change(plan, 'Вес, кг', '40')
-    change(plan, 'Повторы', '10')
-    apply(plan)
+    expect(first.getAllByRole('group')).toHaveLength(3)
+    const add = first.getByRole('button', { name: 'Добавить подход' })
+    fireEvent.click(add)
     await expectSaved()
+    expect({ count: first.getAllByRole('group').length, focus: document.activeElement }).toStrictEqual({
+      count: 4,
+      focus: add,
+    })
 
     change(setRow(first, 2), 'Вес, кг', '42,5')
     change(first, 'Заметка', 'Сиденье на 3')
@@ -132,17 +133,20 @@ describe('Редактор подходов и заметок', () => {
     cleanup()
     openWorkout()
     const restored = await exercise()
-    expect([1, 2, 3].map((index) => input(setRow(restored, index), 'Вес, кг').value)).toStrictEqual([
-      '40',
+    expect([1, 2, 3, 4].map((index) => input(setRow(restored, index), 'Вес, кг').value)).toStrictEqual([
+      '',
       '42,5',
-      '40',
+      '',
+      '',
     ])
-    expect([1, 2, 3].map((index) => input(setRow(restored, index), 'Повторы').value)).toStrictEqual(['10', '10', '10'])
-    expect(input(restored, 'Заметка').value).toBe('Сиденье на 3')
-    expect(input(await exercise(secondName), 'Заметка').value).toBe('Последний подход тяжёлый')
+    expect([
+      input(setRow(restored, 4), 'Повторы').value,
+      input(restored, 'Заметка').value,
+      input(await exercise(secondName), 'Заметка').value,
+    ]).toStrictEqual(['', 'Сиденье на 3', 'Последний подход тяжёлый'])
   })
 
-  it('подтверждает сокращение заполненных строк и сохраняет выполненные подходы в порядке', async () => {
+  it('подтверждает удаление заполненной и выполненной строк, сбрасывая только связанный отдых', async () => {
     const workout = await seedWorkout([firstName])
     const [first] = workout.exercises
     assert(first)
@@ -152,10 +156,11 @@ describe('Редактор подходов и заметок', () => {
       { id: 'zero', completed: false, weightKg: 0, reps: null },
       { id: 'done-last', completed: true, weightKg: 25, reps: 8 },
     ]
+    const rest = { ...workout.rest, current: { setId: 'done-last', endsAt: Date.now() + 90_000 } }
     const database = await openDiaryDatabase()
     try {
       await database.transaction(['activeWorkout'], ({ activeWorkout }) =>
-        activeWorkout.save({ ...workout, exercises: [{ ...first, sets }] }),
+        activeWorkout.save({ ...workout, rest, exercises: [{ ...first, sets }] }),
       )
     } finally {
       database.close()
@@ -163,56 +168,77 @@ describe('Редактор подходов и заметок', () => {
 
     openWorkout()
     const card = await exercise()
-    const plan = planForm(card)
     enableDialog(card)
-    expect(input(setRow(card, 2), 'Повторы').readOnly).toBe(true)
-    change(plan, 'Количество', '3')
-    change(plan, 'Повторы', '10')
-    apply(plan)
-    let dialog = within(screen.getByRole('dialog', { name: 'Удалить заполненные подходы?' }))
-    fireEvent.click(dialog.getByRole('button', { name: 'Отмена' }))
-    expect(card.getAllByRole('group')).toHaveLength(4)
-    expect(input(setRow(card, 1), 'Повторы').value).toBe('')
+    const confirm = () => fireEvent.click(removalDialog().getByRole('button', { name: 'Подтвердить удаление' }))
+    fireEvent.click(removeButton(card, 3))
+    fireEvent.click(removalDialog().getByRole('button', { name: 'Отмена' }))
+    expect({ count: card.getAllByRole('group').length, weight: input(setRow(card, 3), 'Вес, кг').value }).toStrictEqual(
+      {
+        count: 4,
+        weight: '0',
+      },
+    )
 
-    apply(plan)
-    dialog = within(screen.getByRole('dialog', { name: 'Удалить заполненные подходы?' }))
-    fireEvent.click(dialog.getByRole('button', { name: 'Подтвердить удаление' }))
+    fireEvent.click(removeButton(card, 3))
+    confirm()
     await expectSaved()
-    expect(card.getAllByRole('group').map((group) => input(within(group), 'Повторы').value)).toStrictEqual([
-      '10',
-      '12',
-      '8',
-    ])
+    expect(document.activeElement).toBe(removeButton(card, 3))
+    expect(screen.getByRole('timer')).toBeDefined()
+
+    fireEvent.click(removeButton(card, 3))
+    confirm()
+    await expectSaved()
+    expect({ focus: document.activeElement, timer: screen.queryByRole('timer') }).toStrictEqual({
+      focus: removeButton(card, 2),
+      timer: null,
+    })
     const { workout: stored } = await readWorkoutDiary()
-    expect(stored?.exercises[0]?.sets).toStrictEqual([{ ...sets[0], reps: 10 }, sets[1], sets[3]])
+    expect({ sets: stored?.exercises[0]?.sets, rest: stored?.rest.current }).toStrictEqual({
+      sets: [sets[0], sets[1]],
+      rest: null,
+    })
   })
 
-  it('удаляет пустые строки без подтверждения и оставляет минимум один подход', async () => {
+  it('удаляет все пустые строки без подтверждения и возвращает фокус на добавление', async () => {
     await seedWorkout([firstName])
     openWorkout()
     const card = await exercise()
-    const plan = planForm(card)
-    const applyButton = plan.getByRole('button', { name: 'Применить' })
+    for (const index of [3, 2, 1]) {
+      fireEvent.click(removeButton(card, index))
+      await expectSaved()
+      expect(card.queryAllByRole('group')).toHaveLength(index - 1)
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+    expect(document.activeElement).toBe(card.getByRole('button', { name: 'Добавить подход' }))
+    await expect(readWorkoutDiary()).resolves.toMatchObject({ workout: { exercises: [{ sets: [] }] } })
+  })
 
-    change(plan, 'Количество', '3')
-    apply(plan)
-    await expectSaved()
-    expect(card.getAllByRole('group')).toHaveLength(3)
-
-    change(plan, 'Количество', '1')
-    applyButton.focus()
-    apply(plan)
-    await expectSaved()
-    expect({ count: card.getAllByRole('group').length, focus: document.activeElement }).toStrictEqual({
-      count: 1,
-      focus: applyButton,
+  it('просит подтверждение, если в другой вкладке успели заполнить пустой подход', async () => {
+    const workout = await seedWorkout([firstName])
+    const [first] = workout.exercises
+    assert(first)
+    const [set] = first.sets
+    assert(set)
+    openWorkout()
+    const card = await exercise()
+    await writeWorkoutDiary({
+      type: 'edit-set',
+      workoutId: workout.id,
+      catalogId: first.catalogId,
+      setId: set.id,
+      field: 'reps',
+      value: 8,
     })
-    expect(screen.queryByRole('dialog')).toBeNull()
 
-    change(plan, 'Количество', '0')
-    apply(plan)
-    expect(plan.getByRole('alert').textContent).toBe('Введите количество от 1 до 1000.')
-    expect(card.getAllByRole('group')).toHaveLength(1)
+    fireEvent.click(removeButton(card, 1))
+    const error = await screen.findByRole('alert')
+    expect(error.textContent).toBe('Подтвердите удаление заполненного подхода.')
+    expect(input(setRow(card, 1), 'Повторы').value).toBe('8')
+    enableDialog(card)
+    fireEvent.click(removeButton(card, 1))
+    fireEvent.click(removalDialog().getByRole('button', { name: 'Подтвердить удаление' }))
+    await expectSaved()
+    expect(card.getAllByRole('group')).toHaveLength(2)
   })
 
   it('принимает нулевой вес и пустые значения, отклоняет нецелые повторы', async () => {
@@ -232,7 +258,7 @@ describe('Редактор подходов и заметок', () => {
     change(row, 'Повторы', '')
     await expectSaved()
     await expect(readWorkoutDiary()).resolves.toMatchObject({
-      workout: { exercises: [{ sets: [{ weightKg: 0, reps: null }] }] },
+      workout: { exercises: [{ sets: [{ weightKg: 0, reps: null }, {}, {}] }] },
     })
   })
 
@@ -255,7 +281,7 @@ describe('Редактор подходов и заметок', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Повторить запись' }))
     await expectSaved()
     await expect(readWorkoutDiary()).resolves.toMatchObject({
-      workout: { exercises: [{ note: 'Сиденье на 3', sets: [{ reps: 10 }] }] },
+      workout: { exercises: [{ note: 'Сиденье на 3', sets: [{ reps: 10 }, {}, {}] }] },
     })
   })
 
@@ -264,10 +290,6 @@ describe('Редактор подходов и заметок', () => {
     await seedWorkout([firstName])
     openWorkout()
     const card = await exercise()
-    const plan = planForm(card)
-    change(plan, 'Количество', '2')
-    apply(plan)
-    await expectSaved()
     const row = setRow(card, 2)
     const opener = row.getByRole('button', { name: 'Микрофон' })
     fireEvent.click(opener)
@@ -283,6 +305,7 @@ describe('Редактор подходов и заметок', () => {
         exercises: [
           {
             sets: [
+              { weightKg: null, reps: null },
               { weightKg: null, reps: null },
               { weightKg: null, reps: null },
             ],
@@ -302,6 +325,7 @@ describe('Редактор подходов и заметок', () => {
             sets: [
               { weightKg: null, reps: null },
               { weightKg: 42.5, reps: 12, completed: false },
+              { weightKg: null, reps: null },
             ],
           },
         ],
@@ -332,7 +356,7 @@ describe('Редактор подходов и заметок', () => {
     fireEvent.click(card.getByRole('button', { name: 'Отмена' }))
     expect(document.activeElement).toBe(opener)
     await expect(readWorkoutDiary()).resolves.toMatchObject({
-      workout: { exercises: [{ sets: [{ weightKg: 30, reps: 8 }] }] },
+      workout: { exercises: [{ sets: [{ weightKg: 30, reps: 8 }, {}, {}] }] },
     })
 
     change(row, 'Повторы', '9')
@@ -359,13 +383,13 @@ describe('Редактор подходов и заметок', () => {
     expect(error.textContent).toBe('Не удалось сохранить изменения.')
     expect([input(row, 'Вес, кг').value, input(row, 'Повторы').value]).toStrictEqual(['40', '10'])
     await expect(readWorkoutDiary()).resolves.toMatchObject({
-      workout: { exercises: [{ sets: [{ weightKg: null, reps: null }] }] },
+      workout: { exercises: [{ sets: [{ weightKg: null, reps: null }, {}, {}] }] },
     })
 
     fireEvent.click(screen.getByRole('button', { name: 'Повторить запись' }))
     await expectSaved()
     await expect(readWorkoutDiary()).resolves.toMatchObject({
-      workout: { exercises: [{ sets: [{ weightKg: 40, reps: 10 }] }] },
+      workout: { exercises: [{ sets: [{ weightKg: 40, reps: 10 }, {}, {}] }] },
     })
   })
 
@@ -420,7 +444,7 @@ describe('Редактор подходов и заметок', () => {
     change(row, 'Повторы', '10')
     await expectSaved()
     await expect(readWorkoutDiary()).resolves.toMatchObject({
-      workout: { exercises: [{ sets: [{ weightKg: 40, reps: 10 }] }] },
+      workout: { exercises: [{ sets: [{ weightKg: 40, reps: 10 }, {}, {}] }] },
     })
   })
 

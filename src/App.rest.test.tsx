@@ -15,19 +15,22 @@ const exerciseName = 'Жим ногами'
 const seedWorkout = async () => {
   const { workout } = await writeWorkoutDiary({ type: 'create' })
   assert(workout)
-  const { catalog } = await writeWorkoutDiary({
+  const { workout: active } = await writeWorkoutDiary({
     type: 'add-exercise',
     workoutId: workout.id,
     exercise: { name: exerciseName },
   })
-  const [exercise] = catalog
+  const [exercise] = active?.exercises ?? []
   assert(exercise)
-  await writeWorkoutDiary({
-    type: 'apply-set-plan',
-    workoutId: workout.id,
-    catalogId: exercise.id,
-    plan: { count: 2, weightKg: 0, reps: 10, confirmedSetIds: [] },
-  })
+  for (const set of exercise.sets.slice(0, 2)) {
+    await writeWorkoutDiary({
+      type: 'edit-set-values',
+      workoutId: workout.id,
+      catalogId: exercise.catalogId,
+      setId: set.id,
+      values: { weightKg: 0, reps: 10 },
+    })
+  }
 }
 
 const openWorkout = () => {
@@ -150,7 +153,7 @@ describe('Отметка подхода и отдых', () => {
     expectTimer('1:30')
     await expect(readWorkoutDiary()).resolves.toMatchObject({
       workout: {
-        exercises: [{ sets: [{ completed: true }, { completed: false }] }],
+        exercises: [{ sets: [{ completed: true }, { completed: false }, { completed: false }] }],
         rest: { current: { endsAt: start + 90_000, setId: set?.id } },
       },
     })
