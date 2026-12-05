@@ -25,3 +25,38 @@
     }
   }
 }
+
+.workoutLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block-start: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.workoutLink,
+.historyLink,
+.retry {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 3rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-control-border);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.workoutLink,
+.historyLink {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.workoutLink {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
