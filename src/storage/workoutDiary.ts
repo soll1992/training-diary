@@ -26,6 +26,7 @@ export type TWorkoutEdit =
   | ({ type: 'edit-set-values'; setId: string; values: TSetValues } & TExerciseTarget)
 
 export type TWorkoutDiaryAction =
+  | { type: 'set-catalog-visibility'; catalogId: string; hidden: boolean }
   | { type: 'create' }
   | { type: 'repeat-workout'; historyId: string }
   | TWorkoutEdit
@@ -306,13 +307,45 @@ const repeatWorkout = (historyId: string) =>
     }),
   )
 
+const setCatalogVisibility = ({ catalogId, hidden }: { catalogId: string; hidden: boolean }) =>
+  withDatabase((database) =>
+    database.transaction(stores, async ({ activeWorkout, catalog }) => {
+      const [workout, exercises] = await Promise.all([activeWorkout.get(), catalog.list()])
+      const exercise = exercises.find(({ id }) => id === catalogId)
+      if (!exercise || Boolean(exercise.hidden) === hidden) return { workout, catalog: exercises }
+
+      const updated = { ...exercise, hidden }
+      await catalog.put(updated)
+      return { workout, catalog: exercises.map((entry) => (entry.id === catalogId ? updated : entry)) }
+    }),
+  )
+
+const addExercise = ({ workoutId, exercise: selection }: { workoutId: string; exercise: TExerciseSelection }) =>
+  withDatabase((database) =>
+    database.transaction([...stores, 'history'], async ({ activeWorkout, catalog, history }) => {
+      const [workout, exercises] = await Promise.all([activeWorkout.get(), catalog.list()])
+      if (workout?.id !== workoutId) throw new Error('Активная тренировка изменилась')
+
+      const { exercise, created } = findOrCreateExercise(selection, exercises)
+      if (exercise.hidden) return { workout, catalog: exercises, writeIssue: 'Сначала верните упражнение в каталог.' }
+      if (workout.exercises.some(({ catalogId }) => catalogId === exercise.id)) return { workout, catalog: exercises }
+
+      const entry = startExercise(exercise.id, created ? [] : await history.list())
+      const updated = { ...workout, exercises: [...workout.exercises, entry] }
+      if (created) await catalog.put(exercise)
+      await activeWorkout.save(updated)
+      return { workout: updated, catalog: created ? [...exercises, exercise] : exercises }
+    }),
+  )
+
 export const writeWorkoutDiary = (action: TWorkoutDiaryAction): Promise<TWorkoutDiaryWrite> => {
   if (action.type === 'finish-workout') return finishWorkout(action)
   if (action.type === 'repeat-workout') return repeatWorkout(action.historyId)
+  if (action.type === 'set-catalog-visibility') return setCatalogVisibility(action)
+  if (action.type === 'add-exercise') return addExercise(action)
 
   return withDatabase((database) =>
-    database.transaction(action.type === 'add-exercise' ? [...stores, 'history'] : stores, async (scope) => {
-      const { activeWorkout, catalog } = scope
+    database.transaction(stores, async ({ activeWorkout, catalog }) => {
       const exercises = await catalog.list()
 
       if (action.type === 'create') {
@@ -349,22 +382,9 @@ export const writeWorkoutDiary = (action: TWorkoutDiaryAction): Promise<TWorkout
         return { ...result, catalog: exercises }
       }
 
-      if (action.type === 'remove-exercise') {
-        const updated = removeExercise(workout, action.catalogId)
-        await activeWorkout.save(updated)
-        return { workout: updated, catalog: exercises }
-      }
-
-      const { exercise, created } = findOrCreateExercise(action.exercise, exercises)
-      if (workout.exercises.some(({ catalogId }) => catalogId === exercise.id)) {
-        return { workout, catalog: exercises }
-      }
-
-      const entry = startExercise(exercise.id, created ? [] : await scope.history.list())
-      const updated = { ...workout, exercises: [...workout.exercises, entry] }
-      if (created) await catalog.put(exercise)
+      const updated = removeExercise(workout, action.catalogId)
       await activeWorkout.save(updated)
-      return { workout: updated, catalog: created ? [...exercises, exercise] : exercises }
+      return { workout: updated, catalog: exercises }
     }),
   )
 }

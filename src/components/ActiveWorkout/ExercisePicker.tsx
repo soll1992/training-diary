@@ -12,15 +12,19 @@ type Props = {
   catalog: TCatalogExercise[]
   exercises: TWorkoutExercise[]
   onAdd: (exercise: { id: string } | { name: string }) => void
+  onSetHidden: (id: string, hidden: boolean) => void
 }
 
-export const ExercisePicker = ({ open, blocked, catalog, exercises, onAdd }: Props) => {
+export const ExercisePicker = ({ open, blocked, catalog, exercises, onAdd, onSetHidden }: Props) => {
   const [query, setQuery] = useState('')
   const search = useRef<HTMLInputElement>(null)
   const additionFocus = useRef<{ target: HTMLElement | null; exerciseCount: number }>(null)
   const normalized = normalizeExerciseName(query)
   const matches = catalog
-    .filter(({ name }) => normalizeExerciseName(name).includes(normalized))
+    .filter(({ name, hidden }) => {
+      const key = normalizeExerciseName(name)
+      return hidden ? key === normalized : key.includes(normalized)
+    })
     .toSorted((left, right) => left.name.localeCompare(right.name, 'ru'))
   const existing = new Set(exercises.map(({ catalogId }) => catalogId))
   const canCreate = Boolean(normalized) && !matches.some(({ name }) => normalizeExerciseName(name) === normalized)
@@ -81,21 +85,34 @@ export const ExercisePicker = ({ open, blocked, catalog, exercises, onAdd }: Pro
           </form>
           {matches.length > 0 ? (
             <ul className={styles.catalog} aria-label="Совпадения в каталоге">
-              {matches.map(({ id, name }) => (
+              {matches.map(({ id, name, hidden }) => (
                 <li className={styles.catalogItem} key={id} tabIndex={-1}>
                   <span className={styles.exerciseName}>{name}</span>
-                  {existing.has(id) ? (
-                    <span className={styles.muted}>Уже добавлено</span>
-                  ) : (
+                  <div className={styles.catalogActions}>
+                    {hidden ? null : existing.has(id) ? (
+                      <span className={styles.muted}>Уже добавлено</span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Добавить «${name}»`}
+                        disabled={blocked}
+                        onClick={(event) => add({ id }, event.currentTarget.closest('li'))}
+                      >
+                        Добавить
+                      </button>
+                    )}
                     <button
                       type="button"
-                      aria-label={`Добавить «${name}»`}
+                      aria-label={`${hidden ? 'Вернуть в каталог' : 'Скрыть из каталога'} «${name}»`}
                       disabled={blocked}
-                      onClick={(event) => add({ id }, event.currentTarget.closest('li'))}
+                      onClick={() => {
+                        search.current?.focus({ preventScroll: true })
+                        onSetHidden(id, !hidden)
+                      }}
                     >
-                      Добавить
+                      {hidden ? 'Вернуть в каталог' : 'Скрыть из каталога'}
                     </button>
-                  )}
+                  </div>
                 </li>
               ))}
             </ul>

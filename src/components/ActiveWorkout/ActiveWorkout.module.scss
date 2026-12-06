@@ -97,6 +97,13 @@
   background: var(--color-surface);
 }
 
+.catalogActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .exerciseName {
   min-inline-size: 0;
   margin: 0;

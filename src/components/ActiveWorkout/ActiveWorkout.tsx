@@ -65,7 +65,10 @@ export const ActiveWorkout = ({ diary }: Props) => {
         />
         <div className={styles.feedback}>
           <output>{write.status === 'saved' ? 'Сохранено' : null}</output>
-          {write.status === 'rejected' && (write.action.type === 'add-set' || write.action.type === 'remove-set') ? (
+          {write.status === 'rejected' &&
+          (write.action.type === 'add-set' ||
+            write.action.type === 'remove-set' ||
+            write.action.type === 'add-exercise') ? (
             <span role="alert">{write.message}</span>
           ) : null}
           {write.status === 'saving' ? <span>Сохраняем…</span> : null}
@@ -163,6 +166,7 @@ export const ActiveWorkout = ({ diary }: Props) => {
           catalog={catalog}
           exercises={workout.exercises}
           onAdd={(exercise) => submit({ type: 'add-exercise', workoutId: workout.id, exercise })}
+          onSetHidden={(catalogId, hidden) => submit({ type: 'set-catalog-visibility', catalogId, hidden })}
         />
       </section>
       {finishIssue ? <p role="alert">{finishIssue}</p> : null}
