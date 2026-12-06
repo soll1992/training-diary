@@ -114,6 +114,39 @@ describe('Активная тренировка', () => {
     expect(screen.queryByRole('heading', { name: 'Жим ногами' })).toBeNull()
   })
 
+  it('скрывает запись из подбора и после перезапуска возвращает её по точному имени', async () => {
+    openApp('#/workout')
+    await startWorkout()
+    const search = openPicker()
+    const name = 'Жим ногами'
+    fireEvent.change(search, { target: { value: name } })
+    fireEvent.click(screen.getByRole('button', { name: `Создать «${name}»` }))
+    await expectSaved()
+    const {
+      catalog: [original],
+    } = await readWorkoutDiary()
+    assert(original)
+
+    fireEvent.change(search, { target: { value: 'Жим' } })
+    fireEvent.click(screen.getByRole('button', { name: `Скрыть из каталога «${name}»` }))
+    await screen.findByText('Совпадений нет.')
+    expect(screen.getByRole('heading', { name })).toBeDefined()
+
+    cleanup()
+    openApp('#/workout')
+    await screen.findByRole('heading', { name })
+    const restoredSearch = openPicker()
+    expect(screen.queryByRole('button', { name: `Скрыть из каталога «${name}»` })).toBeNull()
+    fireEvent.change(restoredSearch, { target: { value: '  жИМ   ногами  ' } })
+    expect(screen.queryByRole('button', { name: /создать/iu })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: `Вернуть в каталог «${name}»` }))
+    await screen.findByText('Уже добавлено')
+    await expect(readWorkoutDiary()).resolves.toMatchObject({
+      catalog: [{ ...original, hidden: false }],
+      workout: { exercises: [{ catalogId: original.id }] },
+    })
+  })
+
   it('сводит одновременное добавление вариантов названия к одной записи', async () => {
     const { workout } = await writeWorkoutDiary({ type: 'create' })
     assert(workout)

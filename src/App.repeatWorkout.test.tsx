@@ -77,11 +77,12 @@ describe('Повтор тренировки из истории', () => {
     await deleteDB('training-diary')
   })
 
-  it('открывает активную копию выбранной записи со всеми подходами и фото из каталога', async () => {
+  it('открывает активную копию со всеми подходами и фото даже для скрытого упражнения', async () => {
     await seedHistory()
     vi.stubGlobal('URL', URL)
     vi.stubGlobal('Blob', Blob)
     await writeExercisePhoto(press.id, new globalThis.Blob(['актуальное фото'], { type: 'image/jpeg' }))
+    await writeWorkoutDiary({ type: 'set-catalog-visibility', catalogId: press.id, hidden: true })
     openHistory()
 
     fireEvent.click(await repeatButton())
