@@ -21,6 +21,9 @@
   --color-danger: #ffb3af;
   --color-on-danger: #3a1513;
   --color-focus: #bfdbfe;
+  --color-atmosphere: rgb(90 134 217 / 22%);
+  --color-home-glow: rgb(112 163 245 / 34%);
+  --color-training-pattern: rgb(255 255 255 / 18%);
   background: var(--color-canvas);
 }
 
@@ -41,6 +44,9 @@
   --color-danger: #862623;
   --color-on-danger: #fff;
   --color-focus: #075647;
+  --color-atmosphere: rgb(103 180 145 / 34%);
+  --color-home-glow: rgb(137 196 168 / 50%);
+  --color-training-pattern: rgb(7 86 71 / 30%);
 }
 
 dialog::backdrop {
@@ -56,6 +62,27 @@ body {
   color: var(--color-text);
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+}
+
+body::before,
+body::after {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: '';
+}
+
+body::before {
+  background: radial-gradient(ellipse 42rem 30rem at 70% 8rem, var(--color-atmosphere), transparent);
+}
+
+@supports (mask-image: none) or (-webkit-mask-image: none) {
+  body::after {
+    background: var(--color-training-pattern);
+    -webkit-mask: url('./trainingPattern.svg') center 1rem / clamp(12rem, 27vw, 16rem) auto repeat;
+    mask: url('./trainingPattern.svg') center 1rem / clamp(12rem, 27vw, 16rem) auto repeat;
+  }
 }
 
 h1 {

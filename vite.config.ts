@@ -69,7 +69,7 @@ export default defineConfig({
       },
       workbox: {
         clientsClaim: true,
-        globPatterns: ['**/*.{html,js,css,png,svg,woff2,webmanifest}'],
+        globPatterns: ['**/*.{html,js,css,png,svg,webp,woff2,webmanifest}'],
       },
     }),
   ],
