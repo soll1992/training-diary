@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
 import type { TWorkoutDiaryController } from '@/hooks/useWorkoutDiary'
@@ -18,20 +18,101 @@ const WorkoutDate = ({ completedAt }: { completedAt: number }) => (
   <time dateTime={new Date(completedAt).toISOString()}>{dateFormat.format(completedAt)}</time>
 )
 
-const HistoryList = ({ workouts }: { workouts: TCompletedWorkout[] }) =>
-  workouts.length === 0 ? (
-    <p>Завершённых тренировок пока нет.</p>
-  ) : (
-    <ol className={styles.workouts}>
-      {workouts.map((workout) => (
-        <li key={workout.id}>
-          <Link className={styles.workoutLink} to={workout.id}>
-            <strong>{workout.name}</strong> <WorkoutDate completedAt={workout.completedAt} />
-          </Link>
-        </li>
-      ))}
-    </ol>
+const openDeletionDialog = (dialog: HTMLDialogElement | null) => {
+  if (dialog && !dialog.open) dialog.showModal()
+}
+
+type TDeletionDialogProps = { workout: TCompletedWorkout; onClose: () => void; onConfirm: () => void }
+
+const DeletionDialog = ({ workout, onClose, onConfirm }: TDeletionDialogProps) => (
+  <dialog
+    className={styles.dialog}
+    ref={openDeletionDialog}
+    onClose={onClose}
+    aria-labelledby="delete-history-title"
+    aria-describedby="delete-history-record"
+  >
+    <h1 id="delete-history-title">Удалить тренировку?</h1>
+    <p id="delete-history-record">
+      <strong>{workout.name}</strong> <WorkoutDate completedAt={workout.completedAt} />
+    </p>
+    <form method="dialog" className={styles.dialogActions}>
+      <button type="submit" className={styles.retry}>
+        Отмена
+      </button>
+      <button
+        type="button"
+        className={styles.confirm}
+        onClick={(event) => {
+          event.currentTarget.form?.closest('dialog')?.close()
+          onConfirm()
+        }}
+      >
+        Подтвердить удаление
+      </button>
+    </form>
+  </dialog>
+)
+
+type THistoryListProps = {
+  workouts: TCompletedWorkout[]
+  diary: TWorkoutDiaryController
+  onDelete: (id: string) => void
+}
+
+const HistoryList = ({ workouts, diary, onDelete }: THistoryListProps) => {
+  const [selected, setSelected] = useState<TCompletedWorkout>()
+  const { write } = diary
+  const failure = write.status === 'rejected' && write.action.type === 'delete-history-workout' ? write : undefined
+  const blocked = diary.hasPendingWrites || diary.load.status === 'loading'
+  if (workouts.length === 0) return <p>Завершённых тренировок пока нет.</p>
+
+  return (
+    <>
+      {failure ? (
+        <div>
+          <p role="alert">{failure.message}</p>
+          <button
+            type="button"
+            className={styles.retry}
+            disabled={blocked}
+            onClick={() => diary.submit(failure.action)}
+          >
+            Повторить удаление
+          </button>
+        </div>
+      ) : null}
+      <ol className={styles.workouts}>
+        {workouts.map((workout) => (
+          <li className={styles.workoutItem} key={workout.id}>
+            <Link className={styles.workoutLink} to={workout.id}>
+              <strong>{workout.name}</strong> <WorkoutDate completedAt={workout.completedAt} />
+            </Link>
+            <button
+              type="button"
+              className={styles.delete}
+              aria-label={`Удалить тренировку «${workout.name}»`}
+              disabled={blocked}
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true })
+                setSelected(workout)
+              }}
+            >
+              Удалить
+            </button>
+          </li>
+        ))}
+      </ol>
+      {selected ? (
+        <DeletionDialog
+          workout={selected}
+          onClose={() => setSelected(undefined)}
+          onConfirm={() => onDelete(selected.id)}
+        />
+      ) : null}
+    </>
   )
+}
 
 const RepeatWorkoutAction = ({ diary, historyId }: { diary: TWorkoutDiaryController; historyId: string }) => {
   const { load, write, submit, retryLoad, retryWrite } = diary
@@ -133,22 +214,32 @@ const loadHistory = async (
 }
 
 const HistoryContent = ({ workoutId, diary }: { workoutId?: string; diary: TWorkoutDiaryController }) => {
-  const [load, setLoad] = useState<THistoryLoad>({ status: 'loading' })
+  const [snapshot, setSnapshot] = useState<{ revision: number; state: THistoryLoad }>()
   const lifecycle = useRef<AbortSignal>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const { historyRevision, submit } = diary
+  const load = snapshot?.revision === historyRevision ? snapshot.state : ({ status: 'loading' } as const)
+  const refresh = useCallback(
+    (signal: AbortSignal) =>
+      loadHistory(workoutId, signal, (state) => setSnapshot({ revision: historyRevision, state })),
+    [historyRevision, workoutId],
+  )
 
   useEffect(() => {
     const controller = new AbortController()
     lifecycle.current = controller.signal
-    void loadHistory(workoutId, controller.signal, setLoad)
+    void refresh(controller.signal)
     return () => controller.abort()
-  }, [workoutId])
+  }, [refresh])
 
   const data = load.status === 'ready' ? load.data : undefined
   const record = Array.isArray(data) ? undefined : data
 
   return (
     <div className={styles.history}>
-      <h1 id="page-title">{record?.name ?? (workoutId ? 'Запись тренировки' : 'История')}</h1>
+      <h1 id="page-title" ref={heading} tabIndex={-1}>
+        {record?.name ?? (workoutId ? 'Запись тренировки' : 'История')}
+      </h1>
       {workoutId ? (
         <Link className={styles.back} to="/history">
           К списку тренировок
@@ -164,8 +255,8 @@ const HistoryContent = ({ workoutId, diary }: { workoutId?: string; diary: TWork
             onClick={() => {
               const signal = lifecycle.current
               if (!signal) return
-              setLoad({ status: 'loading' })
-              void loadHistory(workoutId, signal, setLoad)
+              setSnapshot(undefined)
+              void refresh(signal)
             }}
           >
             Повторить загрузку
@@ -173,7 +264,16 @@ const HistoryContent = ({ workoutId, diary }: { workoutId?: string; diary: TWork
         </>
       ) : null}
       {load.status === 'ready' && !data ? <p>Запись тренировки не найдена.</p> : null}
-      {Array.isArray(data) ? <HistoryList workouts={data} /> : null}
+      {Array.isArray(data) ? (
+        <HistoryList
+          workouts={data}
+          diary={diary}
+          onDelete={(historyId) => {
+            heading.current?.focus({ preventScroll: true })
+            submit({ type: 'delete-history-workout', historyId })
+          }}
+        />
+      ) : null}
       {record ? <WorkoutRecord workout={record} diary={diary} /> : null}
     </div>
   )

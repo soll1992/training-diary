@@ -29,6 +29,7 @@ export type TWorkoutDiaryAction =
   | { type: 'set-catalog-visibility'; catalogId: string; hidden: boolean }
   | { type: 'create' }
   | { type: 'repeat-workout'; historyId: string }
+  | { type: 'delete-history-workout'; historyId: string }
   | TWorkoutEdit
   | TSetCompletion
   | { type: 'set-rest-duration'; workoutId: string; durationSeconds: number }
@@ -258,6 +259,15 @@ export const readWorkoutHistory = () =>
 export const readCompletedWorkout = (workoutId: string) =>
   withDatabase((database) => database.read(['history'], ({ history }) => history.get(workoutId)))
 
+const deleteHistoryWorkout = (historyId: string) =>
+  withDatabase((database) =>
+    database.transaction([...stores, 'history'], async ({ activeWorkout, catalog, history }) => {
+      await history.remove(historyId)
+      const [workout, exercises] = await Promise.all([activeWorkout.get(), catalog.list()])
+      return { workout, catalog: exercises }
+    }),
+  )
+
 const finishWorkout = ({ workoutId, confirmedSetIds }: TFinishWorkout) =>
   withDatabase((database) =>
     database.transaction([...stores, 'history'], async ({ activeWorkout, catalog, history }) => {
@@ -341,6 +351,7 @@ const addExercise = ({ workoutId, exercise: selection }: { workoutId: string; ex
 export const writeWorkoutDiary = (action: TWorkoutDiaryAction): Promise<TWorkoutDiaryWrite> => {
   if (action.type === 'finish-workout') return finishWorkout(action)
   if (action.type === 'repeat-workout') return repeatWorkout(action.historyId)
+  if (action.type === 'delete-history-workout') return deleteHistoryWorkout(action.historyId)
   if (action.type === 'set-catalog-visibility') return setCatalogVisibility(action)
   if (action.type === 'add-exercise') return addExercise(action)
 
