@@ -105,6 +105,28 @@ describe('Повтор тренировки из истории', () => {
     await expect(readCompletedWorkout(source.id)).resolves.toStrictEqual(source)
   })
 
+  it('позволяет изменить повторы и отметить подход с перенесённым дробным весом', async () => {
+    await seedHistory()
+    openHistory()
+    fireEvent.click(await repeatButton())
+    await activeName()
+    const exercise = within(await screen.findByRole('listitem', { name: press.name }))
+
+    const row = within(exercise.getByRole('group', { name: 'Подход 2' }))
+    const weight = row.getByRole<HTMLInputElement>('textbox', { name: 'Вес, кг' })
+    fireEvent.focus(weight)
+    fireEvent.blur(weight)
+    expect(weight.value).toBe('42,5')
+    expect(row.queryByRole('alert')).toBeNull()
+    fireEvent.change(row.getByRole('textbox', { name: 'Повторы' }), { target: { value: '9' } })
+    await screen.findByText('Сохранено')
+    fireEvent.click(row.getByRole('button', { name: 'Выполнение подхода 2' }))
+    await screen.findByRole('timer')
+    await expect(readWorkoutDiary()).resolves.toMatchObject({
+      workout: { exercises: [{ sets: [{}, { weightKg: 42.5, reps: 9, completed: true }, {}] }, {}] },
+    })
+  })
+
   it('предлагает продолжить тренировку, созданную после открытия записи', async () => {
     await seedHistory()
     openHistory()

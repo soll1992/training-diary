@@ -42,8 +42,9 @@ export const SetValueInput = ({ field, value, readOnly, onChange }: Props) => {
           setDraft(next !== undefined && text === asText(next) ? undefined : text)
           if (next !== undefined && next !== value) onChange(next)
         }}
-        onBlur={(event) => {
-          setInvalid(parseSetValue(field, event.currentTarget.value) === undefined)
+        onBlur={() => {
+          if (draft === undefined) return
+          setInvalid(parseSetValue(field, draft) === undefined)
           setDraft(undefined)
         }}
       />
