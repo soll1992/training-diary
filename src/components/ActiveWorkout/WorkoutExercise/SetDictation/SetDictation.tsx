@@ -47,8 +47,8 @@ export const SetDictation = ({ id, setNumber, state, readOnly, onApply, onCancel
     event.preventDefault()
     if (readOnly || !preview) return
 
-    const weightKg = parseSetValue('weightKg', edits.weightKg ?? preview.weightKg)
-    const reps = parseSetValue('reps', edits.reps ?? preview.reps)
+    const weightKg = parseSetValue(edits.weightKg ?? preview.weightKg)
+    const reps = parseSetValue(edits.reps ?? preview.reps)
     if (typeof weightKg === 'number' && typeof reps === 'number') {
       onApply({ weightKg, reps })
       return
@@ -80,10 +80,14 @@ export const SetDictation = ({ id, setNumber, state, readOnly, onApply, onCancel
                 inputMode={setFields[field].inputMode}
                 value={edits[field] ?? preview[field]}
                 readOnly={readOnly}
-                aria-invalid={invalid === field}
+                aria-invalid={invalid === field && edits[field] === ''}
                 aria-describedby={invalid === field ? errorId : undefined}
-                onChange={(event) => {
-                  setEdits({ ...edits, [field]: event.currentTarget.value })
+                onChange={({ currentTarget: { value } }) => {
+                  if (parseSetValue(value) === undefined) {
+                    setInvalid(field)
+                    return
+                  }
+                  setEdits({ ...edits, [field]: value })
                   if (invalid === field) setInvalid(undefined)
                 }}
               />

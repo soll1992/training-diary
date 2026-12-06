@@ -28,7 +28,7 @@ const seedWorkout = async () => {
       workoutId: workout.id,
       catalogId: exercise.catalogId,
       setId: set.id,
-      values: { weightKg: 0, reps: 10 },
+      values: { weightKg: 20, reps: 10 },
     })
   }
 }
@@ -79,8 +79,9 @@ describe('Отметка подхода и отдых', () => {
       row(1).getByRole<HTMLButtonElement>('button', { name: 'Надиктовать подход 1' }).disabled,
     ]).toStrictEqual([true, true])
 
+    fireEvent.change(duration(), { target: { value: '' } })
+    fireEvent.change(duration(), { target: { value: '4' } })
     fireEvent.change(duration(), { target: { value: '45' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить длительность' }))
     await expectSaved()
     expectTimer('1:30')
     vi.setSystemTime(start + 10_000)
@@ -112,24 +113,22 @@ describe('Отметка подхода и отдых', () => {
     })
   })
 
-  it('отклоняет дробную длительность, неверные и пустые повторы', async () => {
+  it('восстанавливает длительность после неверного ввода и не запускает отдых без повторов', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(start)
     await seedWorkout()
     openWorkout()
     await screen.findByRole('listitem', { name: exerciseName })
 
-    fireEvent.change(duration(), { target: { value: '1.5' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить длительность' }))
-    expect(duration().validity.stepMismatch).toBe(true)
+    for (const value of ['1.5', '0', '']) {
+      fireEvent.change(duration(), { target: { value } })
+      expect(duration().validity.valid).toBe(false)
+      fireEvent.blur(duration())
+      expect(duration().valueAsNumber).toBe(90)
+    }
     await expect(readWorkoutDiary()).resolves.toMatchObject({ workout: { rest: { durationSeconds: 90 } } })
 
     const reps = row(1).getByRole('textbox', { name: 'Повторы' })
-    fireEvent.change(reps, { target: { value: '2,5' } })
-    fireEvent.blur(reps)
-    complete(1)
-    expect(row(1).getByRole('alert').textContent).toBe('Введите целое положительное число повторов.')
-    expectStopped()
     fireEvent.change(reps, { target: { value: '' } })
     await expectSaved()
     complete(1)

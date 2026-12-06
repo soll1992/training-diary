@@ -39,6 +39,7 @@ export const ActiveWorkout = ({ diary }: Props) => {
   const dictation = useSetDictation(workout.exercises)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [finishAttempted, setFinishAttempted] = useState(false)
+  const [restDurationDraft, setRestDurationDraft] = useState<string>()
   const pickerToggle = useRef<HTMLButtonElement>(null)
   const removalFocus = useRef<{ catalogId: string; target: HTMLElement | null }>(null)
   const deleteDialog = useRef<HTMLDialogElement>(null)
@@ -47,7 +48,8 @@ export const ActiveWorkout = ({ diary }: Props) => {
   const names = new Map(catalog.map(({ id, name }) => [id, name]))
   const blocked = write.status === 'saving' || write.status === 'error'
   const editBlocked =
-    blocked && !['rename', 'edit-note', 'append-note', 'edit-set', 'edit-set-values'].includes(write.action)
+    blocked &&
+    !['rename', 'edit-note', 'append-note', 'edit-set', 'edit-set-values', 'set-rest-duration'].includes(write.action)
   const { issue, incompleteSetIds } = getWorkoutCompletion(workout)
   const finishIssue =
     write.status === 'rejected' && write.action.type === 'finish-workout' ? write.message : finishAttempted && issue
@@ -67,6 +69,7 @@ export const ActiveWorkout = ({ diary }: Props) => {
     submit(action)
   }
   const signalRestCompletion = useCallback(() => {
+    if ('vibrate' in navigator) navigator.vibrate(250)
     const context = restAudio.current
     if (context?.state === 'running') playRestSignal(context)
   }, [])
@@ -138,15 +141,7 @@ export const ActiveWorkout = ({ diary }: Props) => {
         <h2 id="rest-heading" className={styles.exercisesHeading}>
           Отдых
         </h2>
-        <form
-          className={styles.field}
-          onSubmit={(event) => {
-            event.preventDefault()
-            const input = event.currentTarget.elements.namedItem('durationSeconds')
-            if (blocked || !(input instanceof HTMLInputElement) || !input.reportValidity()) return
-            submit({ type: 'set-rest-duration', workoutId: workout.id, durationSeconds: input.valueAsNumber })
-          }}
-        >
+        <div className={styles.field}>
           <label htmlFor="rest-duration">Длительность отдыха, сек.</label>
           <input
             id="rest-duration"
@@ -156,13 +151,17 @@ export const ActiveWorkout = ({ diary }: Props) => {
             required
             min={1}
             max={Number.MAX_SAFE_INTEGER}
-            defaultValue={workout.rest.durationSeconds}
-            readOnly={blocked}
+            value={restDurationDraft ?? workout.rest.durationSeconds}
+            readOnly={editBlocked}
+            onChange={({ currentTarget: input }) => {
+              const { value, valueAsNumber, validity } = input
+              setRestDurationDraft(validity.valid && value === String(valueAsNumber) ? undefined : value)
+              if (!validity.valid || valueAsNumber === workout.rest.durationSeconds) return
+              submit({ type: 'set-rest-duration', workoutId: workout.id, durationSeconds: valueAsNumber })
+            }}
+            onBlur={() => setRestDurationDraft(undefined)}
           />
-          <button type="submit" disabled={blocked}>
-            Сохранить длительность
-          </button>
-        </form>
+        </div>
       </section>
       <RestCountdown endsAt={workout.rest.current?.endsAt ?? null} onComplete={signalRestCompletion} />
       <section aria-labelledby="workout-exercises">

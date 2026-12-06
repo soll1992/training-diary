@@ -32,21 +32,19 @@ export const SetValueInput = ({ field, value, readOnly, onChange }: Props) => {
         inputMode={inputMode}
         value={draft ?? asText(value)}
         readOnly={readOnly}
-        aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `${id}-error` : undefined}
         onChange={(event) => {
           const text = event.currentTarget.value
-          const next = parseSetValue(field, text)
-          event.currentTarget.setCustomValidity(next === undefined ? error : '')
+          const next = parseSetValue(text)
+          if (next === undefined) {
+            setInvalid(true)
+            return
+          }
           setInvalid(false)
-          setDraft(next !== undefined && text === asText(next) ? undefined : text)
-          if (next !== undefined && next !== value) onChange(next)
+          setDraft(text === asText(next) ? undefined : text)
+          if (next !== value) onChange(next)
         }}
-        onBlur={() => {
-          if (draft === undefined) return
-          setInvalid(parseSetValue(field, draft) === undefined)
-          setDraft(undefined)
-        }}
+        onBlur={() => setDraft(undefined)}
       />
       {invalid ? (
         <span className={styles.error} id={`${id}-error`} role="alert">
