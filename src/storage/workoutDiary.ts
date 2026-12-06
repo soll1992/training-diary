@@ -7,7 +7,7 @@ import {
   canCompleteSet,
   createWorkoutSet,
   isFilledSet,
-  isValidSetValue,
+  isValidNewSetValue,
   maxSetCount,
   needsSetRemovalConfirmation,
 } from './workoutSets'
@@ -177,8 +177,8 @@ export const applyWorkoutEdit = (workout: TActiveWorkout, edit: TWorkoutEdit): T
   }
   const valid =
     edit.type === 'edit-set'
-      ? isValidSetValue(edit.field, edit.value)
-      : isValidSetValue('weightKg', edit.values.weightKg) && isValidSetValue('reps', edit.values.reps)
+      ? isValidNewSetValue(edit.field, edit.value)
+      : isValidNewSetValue('weightKg', edit.values.weightKg) && isValidNewSetValue('reps', edit.values.reps)
   if (!valid) return workout
   const values = edit.type === 'edit-set' ? { [edit.field]: edit.value } : edit.values
 

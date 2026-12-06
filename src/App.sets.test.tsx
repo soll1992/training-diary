@@ -125,7 +125,7 @@ describe('Редактор подходов и заметок', () => {
       focus: add,
     })
 
-    change(setRow(first, 2), 'Вес, кг', '42,5')
+    change(setRow(first, 2), 'Вес, кг', '42')
     change(first, 'Заметка', 'Сиденье на 3')
     change(second, 'Заметка', 'Последний подход тяжёлый')
     await expectSaved()
@@ -135,7 +135,7 @@ describe('Редактор подходов и заметок', () => {
     const restored = await exercise()
     expect([1, 2, 3, 4].map((index) => input(setRow(restored, index), 'Вес, кг').value)).toStrictEqual([
       '',
-      '42,5',
+      '42',
       '',
       '',
     ])
@@ -241,7 +241,7 @@ describe('Редактор подходов и заметок', () => {
     expect(card.getAllByRole('group')).toHaveLength(2)
   })
 
-  it('принимает нулевой вес и пустые значения, отклоняет нецелые повторы', async () => {
+  it('принимает нулевой вес и пустые значения, отклоняет дроби, буквы и знаки', async () => {
     await seedWorkout([firstName])
     openWorkout()
     const row = setRow(await exercise(), 1)
@@ -254,6 +254,10 @@ describe('Редактор подходов и заметок', () => {
     expect(row.getByRole('alert').textContent).toBe('Введите целое положительное число повторов.')
     expect(input(row, 'Вес, кг').value).toBe('0')
     expect(input(row, 'Повторы').value).toBe('10')
+
+    change(row, 'Вес, кг', '+42кг')
+    fireEvent.input(input(row, 'Вес, кг'), { target: { value: '42,5' }, inputType: 'insertFromPaste' })
+    fireEvent.blur(input(row, 'Вес, кг'))
 
     change(row, 'Повторы', '')
     await expectSaved()
@@ -297,9 +301,15 @@ describe('Редактор подходов и заметок', () => {
     speak('сорок на десять')
     expect([input(dictation, 'Вес, кг').value, input(dictation, 'Повторы').value]).toStrictEqual(['40', '10'])
     change(dictation, 'Вес, кг', '42,5')
+    fireEvent.click(dictation.getByRole('button', { name: 'Подтвердить' }))
+    const weightError = dictation.getByRole('alert').textContent
+    change(dictation, 'Вес, кг', '42')
     change(dictation, 'Повторы', '0')
     fireEvent.click(dictation.getByRole('button', { name: 'Подтвердить' }))
-    expect(dictation.getByRole('alert').textContent).toBe('Введите целое положительное число повторов.')
+    expect([weightError, dictation.getByRole('alert').textContent]).toStrictEqual([
+      'Введите целый неотрицательный вес.',
+      'Введите целое положительное число повторов.',
+    ])
     await expect(readWorkoutDiary()).resolves.toMatchObject({
       workout: {
         exercises: [
@@ -324,7 +334,7 @@ describe('Редактор подходов и заметок', () => {
           {
             sets: [
               { weightKg: null, reps: null },
-              { weightKg: 42.5, reps: 12, completed: false },
+              { weightKg: 42, reps: 12, completed: false },
               { weightKg: null, reps: null },
             ],
           },

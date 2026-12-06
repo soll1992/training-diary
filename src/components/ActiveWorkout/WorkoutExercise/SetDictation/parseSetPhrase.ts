@@ -29,7 +29,6 @@ const hundreds = ['сто', 'двести', 'триста', 'четыреста'
 const pairSeparator = /(?<!\p{L})(?:на|[xх])(?!\p{L})|[×*]/u
 const weightUnit = /(?<!\p{L})(?:кг|кило|килограмм(?:а|ов)?)$/u
 const repetitionsUnit = /(?<!\p{L})(?:раза?|повтор(?:а|ов|ы|ение|ения|ений)?)$/u
-const halfSuffix = ' с половиной'
 
 const parseWords = (text: string) => {
   const words = text.split(' ')
@@ -52,11 +51,8 @@ const parsePhraseValue = (field: TSetField, text: string) => {
     .trim()
     .replace(field === 'weightKg' ? weightUnit : repetitionsUnit, '')
     .trimEnd()
-  const half = field === 'weightKg' && withoutUnit.endsWith(halfSuffix)
-  const whole = half ? withoutUnit.slice(0, -halfSuffix.length) : withoutUnit
-  const words = parseWords(whole)
-  const numeric = words === undefined ? whole.replaceAll(/\s*([.,])\s*/gu, '$1').replace('.', ',') : String(words)
-  const value = half ? `${numeric},5` : numeric
+  const words = parseWords(withoutUnit)
+  const value = words === undefined ? withoutUnit : String(words)
   return typeof parseSetValue(field, value) === 'number' ? value : undefined
 }
 
