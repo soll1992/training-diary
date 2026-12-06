@@ -78,7 +78,7 @@ body::before {
 }
 
 body::after {
-  background: url('./trainingPattern.svg') center 1rem / clamp(13rem, 27vw, 16rem) auto repeat;
+  background: url('./trainingPattern.svg') center 1rem / clamp(16rem, 30vw, 21rem) auto repeat;
   opacity: var(--training-pattern-opacity);
 }
 
