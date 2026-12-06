@@ -31,8 +31,7 @@ const loadDiary = (update: (state: TLoadState) => void) =>
 export const useWorkoutDiary = () => {
   const [stored, setStored] = useState<TLoadState>({ status: 'loading' })
   const [write, setWrite] = useState<TWriteState>({ status: 'idle' })
-  const [lastCompletedWorkoutId, setLastCompletedWorkoutId] = useState<string>()
-  const [backupRevision, setBackupRevision] = useState(0)
+  const [historyRevision, setHistoryRevision] = useState(0)
   const [queue, setQueue] = useState<TWorkoutDiaryAction[]>([])
   const pending = useRef<TWorkoutDiaryAction[]>([])
   const writing = useRef(false)
@@ -86,10 +85,12 @@ export const useWorkoutDiary = () => {
       void navigate('/workout')
     }
     if (action.type === 'remove-workout' && path === '/workout') void navigate('/', { replace: true })
-    if (action.type !== 'finish-workout') return
-
-    setLastCompletedWorkoutId(action.workoutId)
-    if (path === '/workout') void navigate(`/history/${action.workoutId}`, { replace: true })
+    if (action.type === 'finish-workout' || action.type === 'delete-history-workout') {
+      setHistoryRevision((revision) => revision + 1)
+    }
+    if (action.type === 'finish-workout' && path === '/workout') {
+      void navigate(`/history/${action.workoutId}`, { replace: true })
+    }
   }
 
   const retryWrite = async () => {
@@ -116,9 +117,13 @@ export const useWorkoutDiary = () => {
       setWrite({ status: 'saved' })
     } catch {
       const [action] = pending.current
-      if (action?.type === 'repeat-workout') {
+      if (action?.type === 'repeat-workout' || action?.type === 'delete-history-workout') {
         updateQueue([])
-        setWrite({ status: 'rejected', action, message: 'Не удалось создать копию. Попробуйте ещё раз.' })
+        const message =
+          action.type === 'repeat-workout'
+            ? 'Не удалось создать копию. Попробуйте ещё раз.'
+            : 'Не удалось удалить тренировку.'
+        setWrite({ status: 'rejected', action, message })
       } else if (action) {
         setWrite({ status: 'error', action: action.type })
       }
@@ -162,8 +167,7 @@ export const useWorkoutDiary = () => {
     updateQueue([])
     setWrite({ status: 'idle' })
     setStored({ status: 'ready', data: { workout: backup.activeWorkout ?? undefined, catalog: backup.catalog } })
-    setLastCompletedWorkoutId(undefined)
-    setBackupRevision((revision) => revision + 1)
+    setHistoryRevision((revision) => revision + 1)
     replacingBackup.current = false
   }
 
@@ -174,8 +178,7 @@ export const useWorkoutDiary = () => {
     retryLoad,
     retryWrite,
     submit,
-    lastCompletedWorkoutId,
-    backupRevision,
+    historyRevision,
     restoreBackup,
   }
 }

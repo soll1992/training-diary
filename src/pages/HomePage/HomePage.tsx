@@ -11,13 +11,13 @@ type Props = { diary: TWorkoutDiaryController }
 type TTheme = 'dark' | 'light'
 type TLatestWorkout = { version: string; id?: string; failed?: true }
 
-export const HomePage = ({ diary: { load, backupRevision, lastCompletedWorkoutId } }: Props) => {
+export const HomePage = ({ diary: { load, historyRevision } }: Props) => {
   const [theme, setTheme] = useState<TTheme>(() =>
     document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
   )
   const [historyAttempt, setHistoryAttempt] = useState(0)
   const [latestWorkout, setLatestWorkout] = useState<TLatestWorkout>()
-  const historyVersion = `${backupRevision}:${lastCompletedWorkoutId ?? ''}:${historyAttempt}`
+  const historyVersion = `${historyRevision}:${historyAttempt}`
   const currentHistory = latestWorkout?.version === historyVersion ? latestWorkout : undefined
   const hasActiveWorkout = load.status === 'ready' && load.data.workout !== undefined
 

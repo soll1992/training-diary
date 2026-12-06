@@ -84,6 +84,56 @@ const historyExercise = (name: string) => {
   return within(entry)
 }
 
+const seedDeletableHistory = async () => {
+  const [firstSet] = pressSets
+  assert(firstSet)
+  const records = ['Ранняя тренировка', 'Последняя тренировка'].map((name, index) => ({
+    id: `record-${index}`,
+    name,
+    startedAt: workout.startedAt,
+    completedAt: workout.startedAt + index + 1,
+    exercises: [{ ...press, name: exercise.name, sets: [{ ...firstSet, weightKg: index === 0 ? 20 : 40 }] }],
+  }))
+  const database = await openDiaryDatabase()
+  await database.transaction(['catalog', 'history'], async ({ catalog, history }) => {
+    await Promise.all([catalog.put(exercise), ...records.map((record) => history.put(record))])
+  })
+  database.close()
+}
+
+const mockHistoryDialogs = () => {
+  vi.spyOn(document, 'createElement').mockImplementation((name, options) => {
+    const element = document.createElementNS('http://www.w3.org/1999/xhtml', name, options)
+    assert(element instanceof HTMLElement)
+    if (element instanceof HTMLDialogElement) {
+      Object.assign(element, {
+        showModal: () => element.setAttribute('open', ''),
+        close: () => {
+          element.removeAttribute('open')
+          element.dispatchEvent(new Event('close'))
+        },
+      })
+      element.addEventListener('submit', (event) => {
+        event.preventDefault()
+        element.close()
+      })
+    }
+    return element
+  })
+}
+
+const confirmHistoryDeletion = async (name: string) => {
+  const button = await screen.findByRole<HTMLButtonElement>('button', { name: `Удалить тренировку «${name}»` })
+  await waitFor(() => expect(button.disabled).toBe(false))
+  fireEvent.click(button)
+  return within(screen.getByRole('dialog', { name: 'Удалить тренировку?' }))
+}
+
+const deleteThroughHistory = async (name: string) => {
+  const dialog = await confirmHistoryDeletion(name)
+  fireEvent.click(dialog.getByRole('button', { name: 'Подтвердить удаление' }))
+}
+
 describe('Завершение тренировки и история', () => {
   afterEach(async () => {
     cleanup()
@@ -91,6 +141,30 @@ describe('Завершение тренировки и история', () => {
     vi.unstubAllGlobals()
     globalThis.history.replaceState(null, '', '/')
     await deleteDB('training-diary')
+  })
+
+  it('показывает название и дату, отменяет удаление и позволяет повторить его после сбоя', async () => {
+    await seedDeletableHistory()
+    mockHistoryDialogs()
+    openApp('/history')
+    const name = 'Последняя тренировка'
+    const confirmation = await confirmHistoryDeletion(name)
+    const date = confirmation.getByText(name).nextElementSibling
+    expect(date?.getAttribute('datetime')).toBe(new Date(workout.startedAt + 2).toISOString())
+    fireEvent.click(confirmation.getByRole('button', { name: 'Отмена' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await expect(readWorkoutHistory()).resolves.toHaveLength(2)
+
+    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementationOnce(function abortWrite(this: IDBObjectStore) {
+      this.transaction.abort()
+      throw new DOMException('Сбой удаления', 'AbortError')
+    })
+    await deleteThroughHistory(name)
+    const error = await screen.findByRole('alert')
+    expect(error.textContent).toBe('Не удалось удалить тренировку.')
+    screen.getByRole('link', { name: /^Последняя тренировка/u })
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить удаление' }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^Последняя тренировка/u })).toBeNull())
   })
 
   it('требует непустое название и выполненный подход', async () => {
@@ -105,6 +179,44 @@ describe('Завершение тренировки и история', () => {
     clickFinish()
     expect(screen.getByRole('alert').textContent).toBe('Отметьте хотя бы один выполненный подход')
     await expect(readWorkoutHistory()).resolves.toStrictEqual([])
+  })
+
+  it('обновляет ссылку на главной, убирает последнюю запись и показывает ошибку по старой ссылке', async () => {
+    await seedDeletableHistory()
+    mockHistoryDialogs()
+    openApp('/history')
+
+    await deleteThroughHistory('Последняя тренировка')
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^Последняя тренировка/u })).toBeNull())
+    fireEvent.click(screen.getByRole('link', { name: 'Главная' }))
+    const latest = await screen.findByRole('link', { name: 'Последняя тренировка' })
+    expect(latest.getAttribute('href')).toBe('#/history/record-0')
+
+    fireEvent.click(screen.getByRole('link', { name: 'История' }))
+    await deleteThroughHistory('Ранняя тренировка')
+    await screen.findByText('Завершённых тренировок пока нет.')
+    fireEvent.click(screen.getByRole('link', { name: 'Главная' }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Последняя тренировка' })).toBeNull())
+
+    cleanup()
+    openApp('/history/record-1')
+    await screen.findByText('Запись тренировки не найдена.')
+  })
+
+  it('сохраняет активную копию и переносит подходы только из оставшейся истории', async () => {
+    await seedDeletableHistory()
+    const { workout: copy } = await writeWorkoutDiary({ type: 'repeat-workout', historyId: 'record-1' })
+    assert(copy)
+    await writeWorkoutDiary({ type: 'delete-history-workout', historyId: 'record-1' })
+    await expect(readWorkoutDiary()).resolves.toStrictEqual({ catalog: [exercise], workout: copy })
+
+    await writeWorkoutDiary({ type: 'remove-exercise', workoutId: copy.id, catalogId: exercise.id })
+    const { workout: next } = await writeWorkoutDiary({
+      type: 'add-exercise',
+      workoutId: copy.id,
+      exercise: { id: exercise.id },
+    })
+    expect(next?.exercises[0]?.sets).toMatchObject([{ weightKg: 20, reps: 10, completed: false }])
   })
 
   it('сохраняет заметки и непустые подходы после подтверждения частичного завершения', async () => {
