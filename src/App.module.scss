@@ -47,6 +47,12 @@
   border: 1px solid var(--color-border);
   border-radius: 1rem;
   background: var(--color-surface);
+
+  &[data-home] {
+    position: relative;
+    isolation: isolate;
+    min-block-size: clamp(15.5rem, 42vw, 20rem);
+  }
 }
 
 .pwaNotice {

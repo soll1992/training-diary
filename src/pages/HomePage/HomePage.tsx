@@ -57,6 +57,11 @@ export const HomePage = ({ diary: { load, historyRevision } }: Props) => {
 
   return (
     <>
+      <div className={styles.visual} aria-hidden="true">
+        <div className={styles.barbell}>
+          <div className={styles.glint} />
+        </div>
+      </div>
       <div className={styles.heading}>
         <h1 id="page-title">Дневник тренировок</h1>
         <button

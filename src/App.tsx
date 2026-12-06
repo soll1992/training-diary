@@ -74,6 +74,7 @@ export const App = () => {
       ) : null}
       <main
         className={styles.main}
+        data-home={pathname === '/' ? true : undefined}
         id="main"
         ref={mainRef}
         tabIndex={-1}
