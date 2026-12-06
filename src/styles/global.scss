@@ -23,7 +23,7 @@
   --color-focus: #bfdbfe;
   --color-atmosphere: rgb(90 134 217 / 22%);
   --color-home-glow: rgb(112 163 245 / 34%);
-  --training-pattern-opacity: 0.18;
+  --color-training-pattern: rgb(255 255 255 / 18%);
   background: var(--color-canvas);
 }
 
@@ -46,7 +46,7 @@
   --color-focus: #075647;
   --color-atmosphere: rgb(103 180 145 / 34%);
   --color-home-glow: rgb(137 196 168 / 50%);
-  --training-pattern-opacity: 0.88;
+  --color-training-pattern: rgb(7 86 71 / 30%);
 }
 
 dialog::backdrop {
@@ -77,9 +77,12 @@ body::before {
   background: radial-gradient(ellipse 42rem 30rem at 70% 8rem, var(--color-atmosphere), transparent);
 }
 
-body::after {
-  background: url('./trainingPattern.svg') center 1rem / clamp(16rem, 30vw, 21rem) auto repeat;
-  opacity: var(--training-pattern-opacity);
+@supports (mask-image: none) or (-webkit-mask-image: none) {
+  body::after {
+    background: var(--color-training-pattern);
+    -webkit-mask: url('./trainingPattern.svg') center 1rem / clamp(12rem, 27vw, 16rem) auto repeat;
+    mask: url('./trainingPattern.svg') center 1rem / clamp(12rem, 27vw, 16rem) auto repeat;
+  }
 }
 
 h1 {
