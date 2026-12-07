@@ -255,6 +255,7 @@ describe('Редактор подходов и заметок', () => {
     }
     fireEvent.input(input(row, 'Вес, кг'), { target: { value: '42,5' }, inputType: 'insertFromPaste' })
     expect(input(row, 'Вес, кг').value).toBe('40')
+    expect(row.queryByRole('alert')).toBeNull()
 
     change(row, 'Повторы', '')
     await expectSaved()
@@ -298,7 +299,7 @@ describe('Редактор подходов и заметок', () => {
     speak('сорок на десять')
     change(dictation, 'Вес, кг', '42,5')
     const weightAfterRejection = input(dictation, 'Вес, кг').value
-    const weightError = dictation.getByRole('alert').textContent
+    const weightError = dictation.queryByRole('alert')
     change(dictation, 'Вес, кг', '42')
     change(dictation, 'Повторы', '0')
     const repsAfterRejection = input(dictation, 'Повторы').value
@@ -312,7 +313,7 @@ describe('Редактор подходов и заметок', () => {
     }).toStrictEqual({
       weightAfterRejection: '40',
       repsAfterRejection: '10',
-      weightError: 'Введите целое положительное число килограммов.',
+      weightError: null,
       repsError: 'Введите целое положительное число повторов.',
     })
     const { workout: beforeConfirm } = await readWorkoutDiary()

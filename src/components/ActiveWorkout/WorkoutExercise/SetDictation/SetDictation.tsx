@@ -80,13 +80,10 @@ export const SetDictation = ({ id, setNumber, state, readOnly, onApply, onCancel
                 inputMode={setFields[field].inputMode}
                 value={edits[field] ?? preview[field]}
                 readOnly={readOnly}
-                aria-invalid={invalid === field && edits[field] === ''}
+                aria-invalid={invalid === field}
                 aria-describedby={invalid === field ? errorId : undefined}
                 onChange={({ currentTarget: { value } }) => {
-                  if (parseSetValue(value) === undefined) {
-                    setInvalid(field)
-                    return
-                  }
+                  if (parseSetValue(value) === undefined) return
                   setEdits({ ...edits, [field]: value })
                   if (invalid === field) setInvalid(undefined)
                 }}
