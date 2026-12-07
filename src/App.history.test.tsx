@@ -175,7 +175,9 @@ describe('Завершение тренировки и история', () => {
     expect(screen.getByRole('alert').textContent).toBe('Введите название тренировки')
 
     fireEvent.change(name, { target: { value: 'Ноги' } })
-    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Сохранено'))
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Завершить тренировку' }).disabled).toBe(false),
+    )
     clickFinish()
     expect(screen.getByRole('alert').textContent).toBe('Отметьте хотя бы один выполненный подход')
     await expect(readWorkoutHistory()).resolves.toStrictEqual([])

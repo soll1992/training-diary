@@ -29,7 +29,10 @@ const openPicker = () => {
   return screen.getByRole<HTMLInputElement>('searchbox', { name: 'Название упражнения' })
 }
 
-const expectSaved = () => waitFor(() => expect(screen.getByRole('status').textContent).toBe('Сохранено'))
+const expectSaved = () =>
+  waitFor(() =>
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Завершить тренировку' }).disabled).toBe(false),
+  )
 
 describe('Активная тренировка', () => {
   afterEach(async () => {
@@ -38,6 +41,17 @@ describe('Активная тренировка', () => {
     vi.unstubAllGlobals()
     globalThis.history.replaceState(null, '', '/')
     await deleteDB('training-diary')
+  })
+
+  it('автоматически сохраняет название без сообщения в форме', async () => {
+    openApp('#/workout')
+    const name = await startWorkout()
+    fireEvent.change(name, { target: { value: 'Ноги' } })
+    const saveMessage = /^(?:Сохранено|Сохраняем…)$/u
+    const messageDuringSave = screen.queryByText(saveMessage)
+    await expectSaved()
+    expect([messageDuringSave, screen.queryByText(saveMessage)]).toStrictEqual([null, null])
+    await expect(readWorkoutDiary()).resolves.toMatchObject({ workout: { name: 'Ноги' } })
   })
 
   it('восстанавливает последнее название и упражнение при повторном входе', async () => {

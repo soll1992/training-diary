@@ -48,7 +48,10 @@ const complete = (index: number) =>
   fireEvent.click(row(index).getByRole('button', { name: `Выполнение подхода ${index}`, pressed: false }))
 const undo = (index: number) =>
   fireEvent.click(row(index).getByRole('button', { name: `Выполнение подхода ${index}`, pressed: true }))
-const expectSaved = () => waitFor(() => expect(screen.getByRole('status').textContent).toBe('Сохранено'))
+const expectSaved = () =>
+  waitFor(() =>
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Завершить тренировку' }).disabled).toBe(false),
+  )
 const expectTimer = (time: string) =>
   expect(screen.getByRole('timer', { name: 'Осталось отдыхать' }).textContent).toBe(time)
 const expectStopped = () => expect(screen.queryByRole('timer')).toBeNull()
