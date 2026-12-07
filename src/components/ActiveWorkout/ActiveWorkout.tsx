@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { TWorkoutDiaryController } from '@/hooks/useWorkoutDiary'
 import type { TActiveWorkout } from '@/storage/diaryModel'
+import type { TWorkoutDiaryAction } from '@/storage/workoutDiary'
 
 import { getWorkoutCompletion } from '@/storage/workoutDiary'
 
@@ -17,25 +18,69 @@ export type TActiveWorkoutDiary = TWorkoutDiaryController & {
 
 type Props = { diary: TActiveWorkoutDiary }
 
+const playRestSignal = (context: AudioContext) => {
+  const start = context.currentTime
+  const oscillator = context.createOscillator()
+  const volume = context.createGain()
+  oscillator.frequency.setValueAtTime(660, start)
+  oscillator.frequency.setValueAtTime(880, start + 0.14)
+  volume.gain.setValueAtTime(0, start)
+  volume.gain.linearRampToValueAtTime(0.22, start + 0.02)
+  volume.gain.exponentialRampToValueAtTime(0.001, start + 0.32)
+  oscillator.connect(volume).connect(context.destination)
+  oscillator.addEventListener('ended', () => volume.disconnect(), { once: true })
+  oscillator.start(start)
+  oscillator.stop(start + 0.33)
+}
+
 export const ActiveWorkout = ({ diary }: Props) => {
   const { write, retryWrite, submit } = diary
   const { workout, catalog } = diary.load.data
   const dictation = useSetDictation(workout.exercises)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [finishAttempted, setFinishAttempted] = useState(false)
+  const [restDurationDraft, setRestDurationDraft] = useState<string>()
   const pickerToggle = useRef<HTMLButtonElement>(null)
   const removalFocus = useRef<{ catalogId: string; target: HTMLElement | null }>(null)
   const deleteDialog = useRef<HTMLDialogElement>(null)
   const finishDialog = useRef<HTMLDialogElement>(null)
+  const restAudio = useRef<AudioContext>(null)
   const names = new Map(catalog.map(({ id, name }) => [id, name]))
   const blocked = write.status === 'saving' || write.status === 'error'
   const editBlocked =
-    blocked && !['rename', 'edit-note', 'append-note', 'edit-set', 'edit-set-values'].includes(write.action)
+    blocked &&
+    !['rename', 'edit-note', 'append-note', 'edit-set', 'edit-set-values', 'set-rest-duration'].includes(write.action)
   const { issue, incompleteSetIds } = getWorkoutCompletion(workout)
   const finishIssue =
     write.status === 'rejected' && write.action.type === 'finish-workout' ? write.message : finishAttempted && issue
   const finishWorkout = (confirmedSetIds: string[]) =>
     submit({ type: 'finish-workout', workoutId: workout.id, confirmedSetIds })
+
+  const enableRestSound = () => {
+    try {
+      restAudio.current ??= new AudioContext()
+      if (restAudio.current.state !== 'running') void restAudio.current.resume().catch(() => null)
+    } catch {
+      // Если звук недоступен, окончание отдыха показывает панель таймера.
+    }
+  }
+  const submitExerciseAction = (action: TWorkoutDiaryAction) => {
+    if (action.type === 'complete-set' && action.completed) enableRestSound()
+    submit(action)
+  }
+  const signalRestCompletion = useCallback(() => {
+    if ('vibrate' in navigator) navigator.vibrate(250)
+    const context = restAudio.current
+    if (context?.state === 'running') playRestSignal(context)
+  }, [])
+
+  useEffect(
+    () => () => {
+      void restAudio.current?.close().catch(() => null)
+      restAudio.current = null
+    },
+    [],
+  )
 
   useLayoutEffect(() => {
     const pending = removalFocus.current
@@ -79,7 +124,13 @@ export const ActiveWorkout = ({ diary }: Props) => {
                   ? 'Не удалось завершить тренировку.'
                   : 'Не удалось сохранить изменения.'}
               </span>
-              <button type="button" onClick={retryWrite}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (write.action === 'complete-set') enableRestSound()
+                  void retryWrite()
+                }}
+              >
                 Повторить запись
               </button>
             </>
@@ -90,20 +141,7 @@ export const ActiveWorkout = ({ diary }: Props) => {
         <h2 id="rest-heading" className={styles.exercisesHeading}>
           Отдых
         </h2>
-        {workout.rest.current ? (
-          <RestCountdown endsAt={workout.rest.current.endsAt} />
-        ) : (
-          <span>Таймер отдыха не запущен</span>
-        )}
-        <form
-          className={styles.field}
-          onSubmit={(event) => {
-            event.preventDefault()
-            const input = event.currentTarget.elements.namedItem('durationSeconds')
-            if (blocked || !(input instanceof HTMLInputElement) || !input.reportValidity()) return
-            submit({ type: 'set-rest-duration', workoutId: workout.id, durationSeconds: input.valueAsNumber })
-          }}
-        >
+        <div className={styles.field}>
           <label htmlFor="rest-duration">Длительность отдыха, сек.</label>
           <input
             id="rest-duration"
@@ -113,14 +151,19 @@ export const ActiveWorkout = ({ diary }: Props) => {
             required
             min={1}
             max={Number.MAX_SAFE_INTEGER}
-            defaultValue={workout.rest.durationSeconds}
-            readOnly={blocked}
+            value={restDurationDraft ?? workout.rest.durationSeconds}
+            readOnly={editBlocked}
+            onChange={({ currentTarget: input }) => {
+              const { value, valueAsNumber, validity } = input
+              setRestDurationDraft(validity.valid && value === String(valueAsNumber) ? undefined : value)
+              if (!validity.valid || valueAsNumber === workout.rest.durationSeconds) return
+              submit({ type: 'set-rest-duration', workoutId: workout.id, durationSeconds: valueAsNumber })
+            }}
+            onBlur={() => setRestDurationDraft(undefined)}
           />
-          <button type="submit" disabled={blocked}>
-            Сохранить длительность
-          </button>
-        </form>
+        </div>
       </section>
+      <RestCountdown endsAt={workout.rest.current?.endsAt ?? null} onComplete={signalRestCompletion} />
       <section aria-labelledby="workout-exercises">
         <h2 id="workout-exercises" className={styles.exercisesHeading}>
           Упражнения
@@ -136,7 +179,7 @@ export const ActiveWorkout = ({ diary }: Props) => {
                 busy={blocked}
                 readOnly={editBlocked}
                 dictation={dictation}
-                submit={submit}
+                submit={submitExerciseAction}
                 onRemove={(event) => {
                   const card = event.currentTarget.closest('li')
                   const target = card?.nextElementSibling?.querySelector('h3') ?? pickerToggle.current

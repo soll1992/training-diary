@@ -53,7 +53,7 @@ const parsePhraseValue = (field: TSetField, text: string) => {
     .trimEnd()
   const words = parseWords(withoutUnit)
   const value = words === undefined ? withoutUnit : String(words)
-  return typeof parseSetValue(field, value) === 'number' ? value : undefined
+  return typeof parseSetValue(value) === 'number' ? value : undefined
 }
 
 export const parseSetPhrase = (phrase: string) => {

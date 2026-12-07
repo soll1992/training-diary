@@ -20,16 +20,14 @@ export const isValidSetValue = (field: TSetField, value: number | null) =>
   value === null ||
   (field === 'weightKg' ? Number.isFinite(value) && value >= 0 : Number.isSafeInteger(value) && value > 0)
 
-export const isValidNewSetValue = (field: TSetField, value: number | null) =>
-  value === null || (Number.isSafeInteger(value) && value >= (field === 'weightKg' ? 0 : 1))
+export const isValidNewSetValue = (value: number | null) => value === null || (Number.isSafeInteger(value) && value > 0)
 
 export const canCompleteSet = ({ weightKg, reps }: TWorkoutSet) =>
   weightKg !== null && reps !== null && isValidSetValue('weightKg', weightKg) && isValidSetValue('reps', reps)
 
-export const parseSetValue = (field: TSetField, input: string) => {
-  const text = input.trim()
+export const parseSetValue = (text: string) => {
   if (text === '') return null
 
   const value = Number(text)
-  return /^\d+$/u.test(text) && isValidNewSetValue(field, value) ? value : undefined
+  return /^\d+$/u.test(text) && isValidNewSetValue(value) ? value : undefined
 }

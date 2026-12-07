@@ -1,0 +1,32 @@
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  min-block-size: 3rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+
+  &[data-active='true'] {
+    position: sticky;
+    z-index: 1;
+    inset-block-start: max(0.5rem, env(safe-area-inset-top));
+    border-color: var(--color-accent);
+    color: var(--color-text);
+    font-weight: 700;
+  }
+
+  &[data-completed='true'] {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+}
+
+.time {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}

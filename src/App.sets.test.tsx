@@ -241,28 +241,26 @@ describe('Редактор подходов и заметок', () => {
     expect(card.getAllByRole('group')).toHaveLength(2)
   })
 
-  it('принимает нулевой вес и пустые значения, отклоняет дроби, буквы и знаки', async () => {
+  it('принимает положительные целые и пустые значения, отклоняет остальное сразу', async () => {
     await seedWorkout([firstName])
     openWorkout()
     const row = setRow(await exercise(), 1)
 
-    change(row, 'Вес, кг', '0')
+    change(row, 'Вес, кг', '40')
     change(row, 'Повторы', '10')
-    change(row, 'Повторы', '2,5')
-    fireEvent.blur(input(row, 'Повторы'))
-    await expectSaved()
-    expect(row.getByRole('alert').textContent).toBe('Введите целое положительное число повторов.')
-    expect(input(row, 'Вес, кг').value).toBe('0')
-    expect(input(row, 'Повторы').value).toBe('10')
-
-    change(row, 'Вес, кг', '+42кг')
+    for (const value of ['abc', '2,5', '1e2', '+42', '-1', '0']) {
+      change(row, 'Вес, кг', value)
+      change(row, 'Повторы', value)
+      expect([input(row, 'Вес, кг').value, input(row, 'Повторы').value]).toStrictEqual(['40', '10'])
+    }
     fireEvent.input(input(row, 'Вес, кг'), { target: { value: '42,5' }, inputType: 'insertFromPaste' })
-    fireEvent.blur(input(row, 'Вес, кг'))
+    expect(input(row, 'Вес, кг').value).toBe('40')
+    expect(row.queryByRole('alert')).toBeNull()
 
     change(row, 'Повторы', '')
     await expectSaved()
     await expect(readWorkoutDiary()).resolves.toMatchObject({
-      workout: { exercises: [{ sets: [{ weightKg: 0, reps: null }, {}, {}] }] },
+      workout: { exercises: [{ sets: [{ weightKg: 40, reps: null }, {}, {}] }] },
     })
   })
 
@@ -299,30 +297,27 @@ describe('Редактор подходов и заметок', () => {
     fireEvent.click(opener)
     const dictation = within(card.getByRole('form', { name: 'Диктовка подхода 2' }))
     speak('сорок на десять')
-    expect([input(dictation, 'Вес, кг').value, input(dictation, 'Повторы').value]).toStrictEqual(['40', '10'])
     change(dictation, 'Вес, кг', '42,5')
-    fireEvent.click(dictation.getByRole('button', { name: 'Подтвердить' }))
-    const weightError = dictation.getByRole('alert').textContent
+    const weightAfterRejection = input(dictation, 'Вес, кг').value
+    const weightError = dictation.queryByRole('alert')
     change(dictation, 'Вес, кг', '42')
     change(dictation, 'Повторы', '0')
+    const repsAfterRejection = input(dictation, 'Повторы').value
+    change(dictation, 'Повторы', '')
     fireEvent.click(dictation.getByRole('button', { name: 'Подтвердить' }))
-    expect([weightError, dictation.getByRole('alert').textContent]).toStrictEqual([
-      'Введите целый неотрицательный вес.',
-      'Введите целое положительное число повторов.',
-    ])
-    await expect(readWorkoutDiary()).resolves.toMatchObject({
-      workout: {
-        exercises: [
-          {
-            sets: [
-              { weightKg: null, reps: null },
-              { weightKg: null, reps: null },
-              { weightKg: null, reps: null },
-            ],
-          },
-        ],
-      },
+    expect({
+      weightAfterRejection,
+      repsAfterRejection,
+      weightError,
+      repsError: dictation.getByRole('alert').textContent,
+    }).toStrictEqual({
+      weightAfterRejection: '40',
+      repsAfterRejection: '10',
+      weightError: null,
+      repsError: 'Введите целое положительное число повторов.',
     })
+    const { workout: beforeConfirm } = await readWorkoutDiary()
+    expect(beforeConfirm?.exercises[0]?.sets[1]).toMatchObject({ weightKg: null, reps: null })
 
     change(dictation, 'Повторы', '12')
     fireEvent.click(dictation.getByRole('button', { name: 'Подтвердить' }))

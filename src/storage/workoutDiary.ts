@@ -20,6 +20,7 @@ type TFinishWorkout = { type: 'finish-workout'; workoutId: string; confirmedSetI
 
 export type TWorkoutEdit =
   | { type: 'rename'; workoutId: string; name: string }
+  | { type: 'set-rest-duration'; workoutId: string; durationSeconds: number }
   | ({ type: 'edit-note'; note: string } & TExerciseTarget)
   | ({ type: 'append-note'; text: string } & TExerciseTarget)
   | ({ type: 'edit-set'; setId: string; field: TSetField; value: number | null } & TExerciseTarget)
@@ -32,7 +33,6 @@ export type TWorkoutDiaryAction =
   | { type: 'delete-history-workout'; historyId: string }
   | TWorkoutEdit
   | TSetCompletion
-  | { type: 'set-rest-duration'; workoutId: string; durationSeconds: number }
   | TSetChange
   | { type: 'add-exercise'; workoutId: string; exercise: TExerciseSelection }
   | { type: 'remove-exercise'; workoutId: string; catalogId: string }
@@ -89,6 +89,7 @@ const snapshotWorkout = (workout: TActiveWorkout, catalog: TCatalogExercise[]): 
 
 export const isWorkoutEdit = (action: TWorkoutDiaryAction): action is TWorkoutEdit =>
   action.type === 'rename' ||
+  action.type === 'set-rest-duration' ||
   action.type === 'edit-note' ||
   action.type === 'append-note' ||
   action.type === 'edit-set' ||
@@ -166,6 +167,7 @@ const appendNoteText = (note: string, text: string) => {
 export const applyWorkoutEdit = (workout: TActiveWorkout, edit: TWorkoutEdit): TActiveWorkout => {
   if (workout.id !== edit.workoutId) return workout
   if (edit.type === 'rename') return { ...workout, name: edit.name }
+  if (edit.type === 'set-rest-duration') return changeRestDuration(workout, edit.durationSeconds)
   if (edit.type === 'edit-note') {
     return updateExercise(workout, edit.catalogId, (exercise) => ({ ...exercise, note: edit.note }))
   }
@@ -179,8 +181,8 @@ export const applyWorkoutEdit = (workout: TActiveWorkout, edit: TWorkoutEdit): T
   }
   const valid =
     edit.type === 'edit-set'
-      ? isValidNewSetValue(edit.field, edit.value)
-      : isValidNewSetValue('weightKg', edit.values.weightKg) && isValidNewSetValue('reps', edit.values.reps)
+      ? isValidNewSetValue(edit.value)
+      : isValidNewSetValue(edit.values.weightKg) && isValidNewSetValue(edit.values.reps)
   if (!valid) return workout
   const values = edit.type === 'edit-set' ? { [edit.field]: edit.value } : edit.values
 
@@ -378,11 +380,8 @@ export const writeWorkoutDiary = (action: TWorkoutDiaryAction): Promise<TWorkout
         return { workout: updated, catalog: exercises }
       }
 
-      if (action.type === 'complete-set' || action.type === 'set-rest-duration') {
-        const updated =
-          action.type === 'complete-set'
-            ? changeSetCompletion(workout, action)
-            : changeRestDuration(workout, action.durationSeconds)
+      if (action.type === 'complete-set') {
+        const updated = changeSetCompletion(workout, action)
         await activeWorkout.save(updated)
         return { workout: updated, catalog: exercises }
       }

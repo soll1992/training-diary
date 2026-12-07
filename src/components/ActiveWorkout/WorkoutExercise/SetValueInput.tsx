@@ -20,8 +20,7 @@ const asText = (value: number | null) => (value === null ? '' : decimalFormat.fo
 export const SetValueInput = ({ field, value, readOnly, onChange }: Props) => {
   const id = useId()
   const [draft, setDraft] = useState<string>()
-  const [invalid, setInvalid] = useState(false)
-  const { label, inputMode, error } = setFields[field]
+  const { label, inputMode } = setFields[field]
 
   return (
     <div className={styles.field}>
@@ -32,27 +31,14 @@ export const SetValueInput = ({ field, value, readOnly, onChange }: Props) => {
         inputMode={inputMode}
         value={draft ?? asText(value)}
         readOnly={readOnly}
-        aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? `${id}-error` : undefined}
-        onChange={(event) => {
-          const text = event.currentTarget.value
-          const next = parseSetValue(field, text)
-          event.currentTarget.setCustomValidity(next === undefined ? error : '')
-          setInvalid(false)
-          setDraft(next !== undefined && text === asText(next) ? undefined : text)
-          if (next !== undefined && next !== value) onChange(next)
+        onChange={({ currentTarget: { value: text } }) => {
+          const next = parseSetValue(text)
+          if (next === undefined) return
+          setDraft(text === asText(next) ? undefined : text)
+          if (next !== value) onChange(next)
         }}
-        onBlur={() => {
-          if (draft === undefined) return
-          setInvalid(parseSetValue(field, draft) === undefined)
-          setDraft(undefined)
-        }}
+        onBlur={() => setDraft(undefined)}
       />
-      {invalid ? (
-        <span className={styles.error} id={`${id}-error`} role="alert">
-          {error}
-        </span>
-      ) : null}
     </div>
   )
 }
