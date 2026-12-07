@@ -46,7 +46,10 @@ const input = (scope: TScope, name: string) =>
   scope.getByRole<HTMLInputElement | HTMLTextAreaElement>('textbox', { name })
 const change = (scope: TScope, name: string, value: string) =>
   fireEvent.change(input(scope, name), { target: { value } })
-const expectSaved = () => waitFor(() => expect(screen.getByRole('status').textContent).toBe('Сохранено'))
+const expectSaved = () =>
+  waitFor(() =>
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Завершить тренировку' }).disabled).toBe(false),
+  )
 
 class MockSpeechRecognition extends EventTarget {
   static readonly sessions: MockSpeechRecognition[] = []

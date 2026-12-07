@@ -109,14 +109,12 @@ export const ActiveWorkout = ({ diary }: Props) => {
           onChange={(event) => submit({ type: 'rename', workoutId: workout.id, name: event.target.value })}
         />
         <div className={styles.feedback}>
-          <output>{write.status === 'saved' ? 'Сохранено' : null}</output>
           {write.status === 'rejected' &&
           (write.action.type === 'add-set' ||
             write.action.type === 'remove-set' ||
             write.action.type === 'add-exercise') ? (
             <span role="alert">{write.message}</span>
           ) : null}
-          {write.status === 'saving' ? <span>Сохраняем…</span> : null}
           {write.status === 'error' ? (
             <>
               <span role="alert">

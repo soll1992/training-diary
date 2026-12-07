@@ -53,8 +53,10 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-  min-block-size: 1.5rem;
-  color: var(--color-success);
+
+  &:empty {
+    display: none;
+  }
 
   [role='alert'] {
     color: var(--color-error);

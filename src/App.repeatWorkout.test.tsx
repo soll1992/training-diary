@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { deleteDB } from 'idb'
 import assert from 'node:assert/strict'
 import { Blob } from 'node:buffer'
@@ -120,7 +120,9 @@ describe('Повтор тренировки из истории', () => {
     expect(weight.value).toBe('42,5')
     expect(row.queryByRole('alert')).toBeNull()
     fireEvent.change(row.getByRole('textbox', { name: 'Повторы' }), { target: { value: '9' } })
-    await screen.findByText('Сохранено')
+    await waitFor(() =>
+      expect(row.getByRole('button', { name: 'Выполнение подхода 2' }).getAttribute('aria-disabled')).toBe('false'),
+    )
     fireEvent.click(row.getByRole('button', { name: 'Выполнение подхода 2' }))
     await screen.findByRole('timer')
     await expect(readWorkoutDiary()).resolves.toMatchObject({

@@ -10,7 +10,7 @@ import { applyWorkoutEdit, isWorkoutEdit, readWorkoutDiary, writeWorkoutDiary } 
 type TWorkoutDiary = Awaited<ReturnType<typeof readWorkoutDiary>>
 type TLoadState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: TWorkoutDiary }
 type TWriteState =
-  | { status: 'idle' | 'saved' }
+  | { status: 'idle' }
   | { status: 'saving' | 'error'; action: TWorkoutDiaryAction['type'] }
   | { status: 'rejected'; action: TWorkoutDiaryAction; message: string }
 
@@ -114,7 +114,7 @@ export const useWorkoutDiary = () => {
         navigateAfterWrite(action)
       }
 
-      setWrite({ status: 'saved' })
+      setWrite({ status: 'idle' })
     } catch {
       const [action] = pending.current
       if (action?.type === 'repeat-workout' || action?.type === 'delete-history-workout') {
